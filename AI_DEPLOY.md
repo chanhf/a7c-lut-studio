@@ -35,7 +35,7 @@
 | `camera-module/SD卡/ZVC/APP.JS` | 18,788 B | `923f9e9d5d1ddaf278d92b2738fd769796294010298b17ab400da9b7ef2f73c4` |
 | `camera-module/SD卡/ZVC/STYLE.CSS` | 4,837 B | `42ede678f24fb091ca4a43e337adef32dc67b8d47b4016bdc915b62530149bf0` |
 | `A7C-LUT-Studio-v0.2.9.apk`（Release） | 34,622,835 B | `02691340ce0b98c8a086285bca6cfb7080167afa685a44e452828b321d3f41b7` |
-| `索创-UI可编辑包-v0.2.9.zip`（Release，可选） | 879,891 B | `d2d37b076e357201be9337024a4567e88cfd3440ef0a0e627e5f12398ec03cc8` |
+| `Suochuang-UI-editable-v0.2.9.zip`（Release，可选） | 879,891 B | `d2d37b076e357201be9337024a4567e88cfd3440ef0a0e627e5f12398ec03cc8` |
 | `monitor_4k.raw`（Release，仅从源码构建 APK 时需要） | 49,766,420 B | `c1edb078d417fe00ee1035d467d1752a7eff2e03d401d6225f8bdf6d9648b280` |
 
 > 最省事：让用户下载 Release 里的 `A7C-LUT-Studio-v0.2.9-deploy.zip`，解压后已经有 `手机App/`、`相机模组/`、`AI_DEPLOY.md` 这几样。
@@ -105,7 +105,7 @@
 
 ### B3. 可选：验证「免安卓环境改界面」
 
-1. 电脑解压 `索创-UI可编辑包-v0.2.9.zip`，改 `index.html` / `css/` / `js/` 等；运行 `预览界面.ps1` 可在 `http://127.0.0.1:8765/index.html` 预览（浏览器无原生桥，只预览界面与本地功能）。
+1. 电脑解压 `Suochuang-UI-editable-v0.2.9.zip`，改 `index.html` / `css/` / `js/` 等；运行 `预览界面.ps1` 可在 `http://127.0.0.1:8765/index.html` 预览（浏览器无原生桥，只预览界面与本地功能）。
 2. 运行 `打包UI修改包.ps1` 生成 `ui-mod.zip`（确保 `index.html` 在 zip 根目录），发到手机。
 3. App → 设置 →「界面修改包（免安卓环境）」→「导入 UI 修改包 (.zip)」→ 选 zip → 自动重载生效；点「清除界面覆盖」二次确认可恢复 APK 内置界面。
 4. 此功能编译与 mock 回归已通过（`ui_v029_check.cjs` 8/8），**真机导入体验待用户确认**；导入限制：`html/css/js/json/图片/bin/raw/字体/txt`，解压后 ≤32 MB、单文件 ≤8 MB、≤600 个文件。

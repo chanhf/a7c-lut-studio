@@ -4,7 +4,7 @@ Android 手机端「索创」：原生 WebView 壳 + 本地 HTML5 自定义组�
 
 - 包名：`com.chanhf.a7clut`；应用名：**索创**；作者：**Evan**；当前版本 **0.2.9** / versionCode 11
 - 最低 Android 7.0（minSdk 24），targetSdk 34
-- Release 提供：`A7C-LUT-Studio-v0.2.9.apk`、`索创-UI可编辑包-v0.2.9.zip`
+- Release 提供：`A7C-LUT-Studio-v0.2.9.apk`、`Suochuang-UI-editable-v0.2.9.zip`
 
 > 部署请先看仓库根目录 **[AI_DEPLOY.md](../AI_DEPLOY.md)**；v0.2.8 及更早的详细变更记录在根目录 [`CHANGELOG.md`](../CHANGELOG.md)。
 
@@ -27,7 +27,7 @@ Android 手机端「索创」：原生 WebView 壳 + 本地 HTML5 自定义组�
 
 无需 JDK / Android SDK / Gradle：
 
-1. 下载解压 `索创-UI可编辑包-v0.2.9.zip`（`index.html`、`css/`、`js/`、`assets/` 在根目录；4K `monitor_4k.raw` 为减小体积未放入，预览会自动回退 `monitor.raw`）。
+1. 下载解压 `Suochuang-UI-editable-v0.2.9.zip`（`index.html`、`css/`、`js/`、`assets/` 在根目录；4K `monitor_4k.raw` 为减小体积未放入，预览会自动回退 `monitor.raw`）。
 2. 用任意文本编辑器修改；Windows 运行 `预览界面.ps1` 打开 `http://127.0.0.1:8765/index.html` 本地预览。
 3. 运行 `打包UI修改包.ps1` 生成 `ui-mod.zip`（或手动压缩界面文件，`index.html` 必须在 zip 根目录）。
 4. 发到手机 → 索创 → 设置 →「界面修改包（免安卓环境）」→「导入 UI 修改包 (.zip)」→ 选择 zip → 自动重载生效；点「清除界面覆盖」二次确认可恢复内置界面。
@@ -78,7 +78,7 @@ pwsh -NoProfile -File tools\build_apk.ps1 `
 
 ```powershell
 pwsh -NoProfile -File tools\pack_ui_editable.ps1 -VersionName 0.2.9
-# 输出 release/索创-UI可编辑包-v0.2.9.zip
+# 输出 release/索创-UI可编辑包-v0.2.9.zip（Release 资产因 GitHub 文件名限制使用 ASCII 名 Suochuang-UI-editable-v0.2.9.zip）
 ```
 
 ## 测试与验证

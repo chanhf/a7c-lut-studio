@@ -27,7 +27,7 @@
 | 文件 | 说明 |
 | --- | --- |
 | `A7C-LUT-Studio-v0.2.9.apk` | 索创 App（包名 `com.chanhf.a7clut`，versionCode 11，v2/v3 签名） |
-| `索创-UI可编辑包-v0.2.9.zip` | 不需要 Android 环境就能改界面的源码包（含本地预览/打包脚本） |
+| `Suochuang-UI-editable-v0.2.9.zip` | 不需要 Android 环境就能改界面的源码包（含本地预览/打包脚本；本地打包输出名为 `索创-UI可编辑包-v0.2.9.zip`，内容相同；GitHub 资产名仅支持 ASCII） |
 | `A7C-LUT-Studio-v0.2.9-deploy.zip` | 手机 App + 机身模组 + SD 卡网页 + AI_DEPLOY.md 的部署合集 |
 | `monitor_4k.raw` | 4K 监看源（49.7 MB，超出 Git API 限制；仅从源码重新构建 APK 时需要，`tools/fetch_assets.ps1` 会自动下载） |
 | 仓库 `camera-module/release/导图与LUT.mod` | 相机模组（也可在仓库直接下载） |
@@ -36,18 +36,18 @@
 
 - `导图与LUT.mod`：`0f837161e7ad4b39457158c46eff0016ca36576e197aeda58f55bc690249d300`（49,808 字节）
 - `A7C-LUT-Studio-v0.2.9.apk`：`02691340ce0b98c8a086285bca6cfb7080167afa685a44e452828b321d3f41b7`（34,622,835 字节）
-- `索创-UI可编辑包-v0.2.9.zip`：`d2d37b076e357201be9337024a4567e88cfd3440ef0a0e627e5f12398ec03cc8`（879,891 字节）
+- `Suochuang-UI-editable-v0.2.9.zip`：`d2d37b076e357201be9337024a4567e88cfd3440ef0a0e627e5f12398ec03cc8`（879,891 字节）
 
 ## 快速开始
 
-1. **相机端**：把 `camera-module/release/导图与LUT.mod` 放到相机 `E:\mods\` → 把 `camera-module/SD卡/ZVC/` 下的 `INDEX.HTM`、`APP.JS`、`STYLE.CSS` 放到 SD 卡根目录 `ZVC` 文件夹 → 插卡开机，确认「导图与LUT」启用。
+1. **相机端**：移除旧的 `E:\mods\文件共享.mod` → 把 `camera-module/release/导图与LUT.mod` 放到相机 `E:\mods\` → 把 `camera-module/SD卡/ZVC/` 下的 `INDEX.HTM`、`APP.JS`、`STYLE.CSS` 放到 SD 卡根目录 `ZVC` 文件夹 → 插卡开机，确认「导图与LUT」启用。
 2. **手机端**：安装 `A7C-LUT-Studio-v0.2.9.apk` → 连接相机热点（NFC / 扫码 / 系统 Wi‑Fi）→ 打开「索创」→ 传图首页「连接相机」或「相机相册」。
 3. **验证 LUT 网页**：浏览器打开 `http://192.168.122.1:7790/`（以实际相机网关为准），应自动连上并列出 `ZVC` 里的 `.bin` 包。
 4. 完整流程、验收项、回滚与常见问题见 **[AI_DEPLOY.md](AI_DEPLOY.md)**。
 
 ## 免安卓环境修改界面（v0.2.9）
 
-1. 下载 `索创-UI可编辑包-v0.2.9.zip` 并解压（`index.html`、`css/`、`js/`、`assets/` 均在根目录）。
+1. 下载 `Suochuang-UI-editable-v0.2.9.zip` 并解压（`index.html`、`css/`、`js/`、`assets/` 均在根目录）。
 2. 用任意文本编辑器修改；Windows 可运行 `预览界面.ps1` 在浏览器预览（`http://127.0.0.1:8765/index.html`）。
 3. 运行 `打包UI修改包.ps1` 生成 `ui-mod.zip`（或手动把界面文件压成 zip，确保 `index.html` 在 zip 根目录）。
 4. 把 zip 发到手机 → App 右上角「设置」→「界面修改包（免安卓环境）」→「导入 UI 修改包 (.zip)」→ 自动重载生效；点「清除界面覆盖」恢复 APK 内置界面。
