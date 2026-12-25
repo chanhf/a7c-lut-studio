@@ -1,0 +1,251 @@
+{
+  "name": "A7C LUT 滤镜库",
+  "description": "内置优化 V5 的 18 条滤镜（整包 + 单条包），可直接从 App 在线导入，也可传到相机 ZVC",
+  "updated": "2026-12-26",
+  "packs": [
+    {
+      "name": "v5-all18",
+      "title": "内置优化 V5 · 18 Look 合集",
+      "description": "18 个 Look 合并为一个 ZVLOOK01 包，适合一次导入整套风格",
+      "author": "chanhf / 郑星星",
+      "file": "packs/zvlook-v5-all18.bin",
+      "size": 38832,
+      "sha256": "e0cc7586636af37f52b8c33f9e3fb6cf8b8046d4bdcee0f8570a582895960e31",
+      "tags": [
+        "合集",
+        "18 Look"
+      ]
+    },
+    {
+      "name": "01-zv1m2-fl",
+      "title": "ZV-1M2 FL",
+      "description": "ZV-1M2 胶片 FL",
+      "author": "chanhf / 郑星星",
+      "file": "packs/01-zv1m2-fl.bin",
+      "size": 2180,
+      "sha256": "e88d075e301d041aad746de13f16f33e0e154e4e1f83fc15df96f4091ce5acb9",
+      "tags": [
+        "ZV-1M2"
+      ]
+    },
+    {
+      "name": "02-sony-fl2w",
+      "title": "Sony FL2W",
+      "description": "Sony FL2W（含 405 网格）",
+      "author": "chanhf / 郑星星",
+      "file": "packs/02-sony-fl2w.bin",
+      "size": 2180,
+      "sha256": "5ac858e6a2ad524dadf9424b9bd04cbf941f79e8b3be99c50203da6badbc4cda",
+      "tags": [
+        "Sony",
+        "网格"
+      ]
+    },
+    {
+      "name": "03-sony-fl3w",
+      "title": "Sony FL3W",
+      "description": "Sony FL3W（含 405 网格）",
+      "author": "chanhf / 郑星星",
+      "file": "packs/03-sony-fl3w.bin",
+      "size": 2180,
+      "sha256": "b38f1fa787f47ad311bde915f74b7c72696b3daf776d405e863668ba703c9110",
+      "tags": [
+        "Sony",
+        "网格"
+      ]
+    },
+    {
+      "name": "04-zv1m2-in",
+      "title": "ZV-1M2 IN",
+      "description": "ZV-1M2 IN 胶片感",
+      "author": "chanhf / 郑星星",
+      "file": "packs/04-zv1m2-in.bin",
+      "size": 2180,
+      "sha256": "4726781aec8bb775bb635a6a2d549cf9b81a716509d876dd36ece7ffd3665700",
+      "tags": [
+        "ZV-1M2"
+      ]
+    },
+    {
+      "name": "05-zv1m2-pt",
+      "title": "ZV-1M2 PT",
+      "description": "ZV-1M2 PT 人像风格（含网格）",
+      "author": "chanhf / 郑星星",
+      "file": "packs/05-zv1m2-pt.bin",
+      "size": 2180,
+      "sha256": "d5e67cdad813379bc4ab81ab11788634b3b28a5f0978f9a3dbcfcf6ad4352a27",
+      "tags": [
+        "ZV-1M2",
+        "人像"
+      ]
+    },
+    {
+      "name": "06-fuji-provia",
+      "title": "富士 Pro（标准）",
+      "description": "富士 Provia 标准色彩",
+      "author": "chanhf / 郑星星",
+      "file": "packs/06-fuji-provia.bin",
+      "size": 2180,
+      "sha256": "b7b3dbe3e54ed72419d13a78df2e61ecd02454e89d42998833dd15f849c6f67a",
+      "tags": [
+        "富士",
+        "胶片"
+      ]
+    },
+    {
+      "name": "07-fuji-cc",
+      "title": "富士 CC",
+      "description": "富士 Classic Chrome（含网格）",
+      "author": "chanhf / 郑星星",
+      "file": "packs/07-fuji-cc.bin",
+      "size": 2180,
+      "sha256": "ceb4a9a1d5ceb53ef00c69e6319b584fd015492d70c86abfd787838d209f7b75",
+      "tags": [
+        "富士",
+        "胶片"
+      ]
+    },
+    {
+      "name": "08-fuji-nc",
+      "title": "富士 NC",
+      "description": "富士 Classic Neg（含网格）",
+      "author": "chanhf / 郑星星",
+      "file": "packs/08-fuji-nc.bin",
+      "size": 2180,
+      "sha256": "91bd2127778ca8e01ca7b08cd4638e52046bdba9d321931a4386a27bfa947583",
+      "tags": [
+        "富士",
+        "胶片"
+      ]
+    },
+    {
+      "name": "09-fuji-reala",
+      "title": "富士 RA",
+      "description": "富士 Reala Ace（含网格）",
+      "author": "chanhf / 郑星星",
+      "file": "packs/09-fuji-reala.bin",
+      "size": 2180,
+      "sha256": "b2d8b782cb4cf4e345c7d06d8b43566cd9b77e3cfe4cc175ce0dd13e0b895edd",
+      "tags": [
+        "富士",
+        "胶片"
+      ]
+    },
+    {
+      "name": "10-fuji-nn",
+      "title": "富士 NN",
+      "description": "富士 Nostalgic Neg（含网格）",
+      "author": "chanhf / 郑星星",
+      "file": "packs/10-fuji-nn.bin",
+      "size": 2180,
+      "sha256": "26cc78f812a9630d006da6e9648c9b5bc587983fae05749e1271536bc5b7379a",
+      "tags": [
+        "富士",
+        "胶片"
+      ]
+    },
+    {
+      "name": "11-fuji-acros",
+      "title": "富士 AC（黑白）",
+      "description": "富士 Acros 黑白（含网格）",
+      "author": "chanhf / 郑星星",
+      "file": "packs/11-fuji-acros.bin",
+      "size": 2180,
+      "sha256": "ac6c584c415deb1c09559affda89683b7dab4bd9a45ee2a7b81b09ef59841952",
+      "tags": [
+        "富士",
+        "黑白"
+      ]
+    },
+    {
+      "name": "12-ricoh-gr-pos",
+      "title": "GR 正片",
+      "description": "理光 GR 正片风格（含网格）",
+      "author": "chanhf / 郑星星",
+      "file": "packs/12-ricoh-gr-pos.bin",
+      "size": 2180,
+      "sha256": "ff3c339d1877b61862b8a95934b9dfb5a04eea11b3b13f01304d469256ce71bc",
+      "tags": [
+        "理光",
+        "胶片"
+      ]
+    },
+    {
+      "name": "13-ricoh-gr-neg",
+      "title": "GR 负片",
+      "description": "理光 GR 负片风格（含网格）",
+      "author": "chanhf / 郑星星",
+      "file": "packs/13-ricoh-gr-neg.bin",
+      "size": 2180,
+      "sha256": "6901e3b1b1cb967594d69607b0d21d6991b1339cee6b0daba0da8bf94b2d4763",
+      "tags": [
+        "理光",
+        "胶片"
+      ]
+    },
+    {
+      "name": "14-leica-m9-standard",
+      "title": "徕卡 M9",
+      "description": "徕卡 M9 标准色彩（含网格）",
+      "author": "chanhf / 郑星星",
+      "file": "packs/14-leica-m9-standard.bin",
+      "size": 2180,
+      "sha256": "846b5bbc0363e21ced907f289f91a88b2475924fafc00f4af3e6a82e225b4398",
+      "tags": [
+        "徕卡"
+      ]
+    },
+    {
+      "name": "15-kodak-portra-400",
+      "title": "柯达 Portra 400",
+      "description": "柯达 Portra 400 人像负片（含网格）",
+      "author": "chanhf / 郑星星",
+      "file": "packs/15-kodak-portra-400.bin",
+      "size": 2180,
+      "sha256": "0f2e39d00f5ce825ba61e79cbf88da21a5e195f423671387b329bb378e413233",
+      "tags": [
+        "柯达",
+        "人像"
+      ]
+    },
+    {
+      "name": "16-kodak-gold-200",
+      "title": "柯达 Gold 200",
+      "description": "柯达 Gold 200 暖调负片（含网格）",
+      "author": "chanhf / 郑星星",
+      "file": "packs/16-kodak-gold-200.bin",
+      "size": 2180,
+      "sha256": "9d79f8d57e85cc53282769473a7292785ad66bac488691f56bf644a6a825a52d",
+      "tags": [
+        "柯达",
+        "胶片"
+      ]
+    },
+    {
+      "name": "17-kodak-2383",
+      "title": "柯达 2383",
+      "description": "柯达 2383 电影正片（含网格）",
+      "author": "chanhf / 郑星星",
+      "file": "packs/17-kodak-2383.bin",
+      "size": 2180,
+      "sha256": "318fb59c94049ccf6c54e791c9d287531ae955d097af58d6127a54ed107ed51f",
+      "tags": [
+        "柯达",
+        "电影"
+      ]
+    },
+    {
+      "name": "18-cinestill-800t",
+      "title": "CineStill 800T",
+      "description": "CineStill 800T 夜景电影卷（含网格）",
+      "author": "chanhf / 郑星星",
+      "file": "packs/18-cinestill-800t.bin",
+      "size": 2180,
+      "sha256": "698e47c3928403429bcc6007b230a73859d2a7d290e9641073e99fbe720d4518",
+      "tags": [
+        "CineStill",
+        "电影"
+      ]
+    }
+  ]
+}

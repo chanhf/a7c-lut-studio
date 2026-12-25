@@ -1,1 +1,17 @@
-*
+# 构建产物 / 密钥 / 临时文件
+*.apk
+*.idsig
+*.jks
+*.keystore
+*.p12
+*.log
+__pycache__/
+node_modules/
+.DS_Store
+Thumbs.db
+
+# 由 Release 发布的大体积 4K 监看源（构建前运行 tools/fetch_assets.ps1 下载）
+android-app/app/src/main/assets/www/assets/monitor_4k.raw
+
+# 本地固件（不随仓库分发）
+camera-module/fw/

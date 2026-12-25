@@ -1,0 +1,638 @@
+// <lut-preview> 监看预览：内置 ARW 预解码 camera-linear 监看图 + 强度条 + 原图对比 + 更换监看图
+import { LutConfig } from '../config.js';
+import { store } from '../core/store.js';
+import { renderLookPixels, renderLinearPixels, renderLinearAsStock } from '../core/renderer.js';
+import { WebGLLinearRenderer } from '../core/renderer_gl.js';
+import {
+  fetchBuiltinLinear, fetchMonitorBuffer, getCustomMonitor, saveCustomMonitor, clearCustomMonitor,
+  loadImageFromSrc, preprocessMonitorImage,
+} from '../core/monitor.js';
+import { pickImage } from '../core/bridge.js';
+import { getPackBytes, getPackStem } from '../core/packs.js';
+import { uploadPackToCamera, cameraErrorText } from '../core/camera_api.js';
+import { logInfo, logWarn, logError, logDebug } from '../core/logger.js';
+import { esc, toast, errText } from './ui.js';
+
+export class LutPreview extends HTMLElement {
+  connectedCallback() {
+    if (this._inited) return;
+    this._inited = true;
+
+    this._els = {};
+    this._renderTimer = null;
+    this._renderSeq = 0;
+    this._hasDrawn = false;
+    this._lastKey = '';
+    this._lastRgba = null;
+    this._mode = '';
+    this._width = 0;
+    this._height = 0;
+    this._linear = null;
+    this._srcRgba = null;
+    this._stockRgba = null;
+    this._sourceLabel = '';
+    this._custom = null;
+    this._replacing = false;
+    this._gl = null;
+    this._ctx2d = null;
+    this._sending = false;
+    this._sendConfirmData = null;
+
+    this.innerHTML = `
+      <section class="lut-card lut-preview-card">
+        <header class="lut-card-head">
+          <div>
+            <h2 class="lut-card-title">监看预览</h2>
+            <p class="lut-card-sub" data-role="meta">准备中…</p>
+          </div>
+          <div class="lut-head-actions">
+            <button type="button" class="lut-btn primary small" data-role="sendToCamera">传输到相机</button>
+            <button type="button" class="lut-btn ghost small" data-role="compare" aria-pressed="false">原图对比</button>
+          </div>
+        </header>
+
+        <div class="lut-notice" data-role="sendNotice" hidden></div>
+        <div class="lut-inline-confirm" data-role="sendConfirm" hidden>
+          <span data-role="sendConfirmText"></span>
+          <div class="actions">
+            <button type="button" class="lut-btn danger small" data-role="sendConfirmYes">覆盖上传</button>
+            <button type="button" class="lut-btn small" data-role="sendConfirmNo">取消</button>
+          </div>
+        </div>
+
+        <div class="lut-stage" data-role="stage">
+          <canvas data-role="canvas" width="480" height="321"></canvas>
+          <span class="lut-stage-tag" data-role="stageTag" hidden></span>
+          <div class="lut-stage-msg" data-role="msg">加载监看图…</div>
+        </div>
+
+        <div class="lut-preview-bar">
+          <label class="lut-field">
+            <span>滤镜包</span>
+            <select class="lut-select" data-role="pack"></select>
+          </label>
+          <label class="lut-field grow">
+            <span>Look</span>
+            <select class="lut-select" data-role="look"></select>
+          </label>
+        </div>
+
+        <label class="lut-slider-row">
+          <span class="lut-slider-label">强度</span>
+          <input class="lut-range" type="range" data-role="strength" min="0" max="100" step="1" value="100">
+          <output class="lut-slider-out" data-role="strengthOut">100%</output>
+        </label>
+
+        <div class="lut-row lut-row-between lut-row-wrap">
+          <p class="lut-source" data-role="source"></p>
+          <div class="lut-row lut-row-wrap">
+            <button type="button" class="lut-btn small" data-role="resetStrength">强度 100%</button>
+            <button type="button" class="lut-btn small" data-role="replaceMonitor">更换监看图</button>
+            <button type="button" class="lut-btn small ghost" data-role="resetMonitor" hidden>恢复默认</button>
+          </div>
+        </div>
+      </section>
+    `;
+
+    this._els = {
+      meta: this.querySelector('[data-role="meta"]'),
+      compare: this.querySelector('[data-role="compare"]'),
+      sendToCamera: this.querySelector('[data-role="sendToCamera"]'),
+      sendNotice: this.querySelector('[data-role="sendNotice"]'),
+      sendConfirm: this.querySelector('[data-role="sendConfirm"]'),
+      sendConfirmText: this.querySelector('[data-role="sendConfirmText"]'),
+      sendConfirmYes: this.querySelector('[data-role="sendConfirmYes"]'),
+      sendConfirmNo: this.querySelector('[data-role="sendConfirmNo"]'),
+      stage: this.querySelector('[data-role="stage"]'),
+      canvas: this.querySelector('[data-role="canvas"]'),
+      stageTag: this.querySelector('[data-role="stageTag"]'),
+      msg: this.querySelector('[data-role="msg"]'),
+      pack: this.querySelector('[data-role="pack"]'),
+      look: this.querySelector('[data-role="look"]'),
+      strength: this.querySelector('[data-role="strength"]'),
+      strengthOut: this.querySelector('[data-role="strengthOut"]'),
+      source: this.querySelector('[data-role="source"]'),
+      resetStrength: this.querySelector('[data-role="resetStrength"]'),
+      replaceMonitor: this.querySelector('[data-role="replaceMonitor"]'),
+      resetMonitor: this.querySelector('[data-role="resetMonitor"]'),
+    };
+
+    this._els.pack.addEventListener('change', () => {
+      logInfo('preview', '切换滤镜包', this._els.pack.value);
+      store.selectPack(this._els.pack.value);
+    });
+    this._els.look.addEventListener('change', () => {
+      const packId = store.selectedPackId;
+      logInfo('preview', '选择 Look', `pack=${packId || '-'} · slot=${this._els.look.value}`);
+      if (packId) store.selectLook(packId, Number(this._els.look.value) || 1);
+    });
+    this._els.strength.addEventListener('input', () => {
+      const v = Math.max(0, Math.min(100, Number(this._els.strength.value) || 0)) / 100;
+      this._paintStrength(v);
+      store.update({ strength: v }, { silent: true });
+      this._scheduleRender();
+    });
+    this._els.strength.addEventListener('change', () => {
+      logInfo('preview', '调整强度', `${Math.round(store.strength * 100)}%`);
+      store.update({ strength: store.strength });
+    });
+    this._els.resetStrength.addEventListener('click', () => {
+      logInfo('preview', '强度恢复 100%');
+      store.update({ strength: 1 });
+    });
+    this._els.compare.addEventListener('click', () => {
+      logInfo('preview', '切换原图对比', store.compare ? '关闭对比' : '开启对比');
+      store.update({ compare: !store.compare });
+    });
+    this._els.sendToCamera.addEventListener('click', () => {
+      logInfo('preview', '点击传输到相机');
+      this._sendPack(false);
+    });
+    this._els.sendConfirmYes.addEventListener('click', () => {
+      const c = this._sendConfirmData;
+      this._sendConfirmData = null;
+      this._paintSendConfirm();
+      if (c) this._sendPack(true);
+    });
+    this._els.sendConfirmNo.addEventListener('click', () => {
+      this._sendConfirmData = null;
+      this._paintSendConfirm();
+      this._paintSendNotice('info', '已取消覆盖上传');
+    });
+    this._els.replaceMonitor.addEventListener('click', () => {
+      logInfo('preview', '点击更换监看图');
+      this._replaceMonitor();
+    });
+    this._els.resetMonitor.addEventListener('click', () => {
+      logInfo('preview', '点击恢复默认监看图');
+      this._resetMonitor();
+    });
+
+    this._unsub = store.subscribe((_s, detail) => this._onStore(detail));
+    this._syncControls(true);
+    logInfo('preview', '组件初始化', { asset: LutConfig.preview.linearAsset });
+    this._loadMonitor();
+  }
+
+  disconnectedCallback() {
+    if (this._unsub) this._unsub();
+    if (this._renderTimer) clearTimeout(this._renderTimer);
+  }
+
+  _findLook() {
+    const { pack, look } = store.getSelected();
+    return { pack, look };
+  }
+
+  _syncControls(rebuildSelects = false) {
+    const packs = (store.packs || []).filter((p) => p.valid && p.entries && p.entries.length);
+    const { pack, look } = this._findLook();
+
+    if (rebuildSelects) {
+      if (!packs.length) {
+        this._els.pack.innerHTML = '<option value="">暂无可用滤镜包</option>';
+      } else {
+        this._els.pack.innerHTML = packs.map((p) =>
+          `<option value="${esc(p.id)}">${esc(p.name)}</option>`
+        ).join('');
+      }
+      if (pack) {
+        this._els.pack.value = pack.id;
+        this._els.look.innerHTML = pack.entries.map((e) =>
+          `<option value="${e.slot}">${e.slot}. ${esc(e.name)}${e.code ? ` · ${esc(e.code)}` : ''}</option>`
+        ).join('');
+        this._els.look.value = String(look ? look.slot : pack.entries[0].slot);
+        this._els.look.disabled = false;
+      } else {
+        this._els.look.innerHTML = '<option value="">—</option>';
+        this._els.look.disabled = true;
+      }
+    }
+
+    this._paintStrength(store.strength);
+
+    const compare = !!store.compare;
+    this._els.compare.setAttribute('aria-pressed', compare ? 'true' : 'false');
+    this._els.compare.classList.toggle('active', compare);
+    this._els.compare.textContent = compare ? '对比中 · 原图' : '原图对比';
+    if (this._els.source) {
+      const custom = getCustomMonitor();
+      this._els.source.textContent = this._sourceLabel || '';
+      this._els.resetMonitor.hidden = !custom;
+    }
+    this._updateMeta();
+  }
+
+  _paintStrength(v) {
+    const s = Math.max(0, Math.min(1, Number(v) || 0));
+    const pct = Math.round(s * 100);
+    if (this._els.strength) {
+      if (Number(this._els.strength.value) !== pct) this._els.strength.value = String(pct);
+      this._els.strength.style.setProperty('--fill', `${pct}%`);
+    }
+    if (this._els.strengthOut) this._els.strengthOut.textContent = `${pct}%`;
+  }
+
+  _updateMeta() {
+    const { pack, look } = this._findLook();
+    let text = '';
+    if (pack && look) {
+      const grid = look.hasGrid ? ' · 405 网格' : '';
+      text = `${pack.name} · ${look.name}${look.code ? ` (${look.code})` : ''}${grid}`;
+    } else {
+      text = '请选择一个 Look';
+    }
+    if (this._lastMs && !store.compare) text += ` · ${this._lastMs} ms`;
+    this._els.meta.textContent = text;
+    if (this._els.source) this._els.source.textContent = this._sourceLabel || '';
+    if (this._els.stageTag) {
+      if (store.compare) {
+        this._els.stageTag.textContent = '原图';
+        this._els.stageTag.hidden = false;
+      } else if (look) {
+        this._els.stageTag.textContent = look.code || look.name || `#${look.slot}`;
+        this._els.stageTag.hidden = false;
+      } else {
+        this._els.stageTag.hidden = true;
+      }
+    }
+  }
+
+  _onStore(detail) {
+    const keys = Object.keys(detail || {});
+    const rebuild = keys.some((k) => ['packs', 'selectedPackId', 'selectedLookSlot'].includes(k));
+    const strengthChanged = keys.includes('strength');
+    const compareChanged = keys.includes('compare');
+    this._syncControls(rebuild);
+    if (compareChanged) {
+      this._renderNow(false);
+    } else if (rebuild || strengthChanged) {
+      this._scheduleRender();
+    }
+  }
+
+  _showMsg(text) {
+    this._els.msg.textContent = text;
+    this._els.msg.hidden = false;
+  }
+
+  _hideMsg() {
+    this._els.msg.hidden = true;
+  }
+
+  _scheduleRender() {
+    if (this._renderTimer) clearTimeout(this._renderTimer);
+    const delay = this._mode === 'linear_gl'
+      ? LutConfig.preview.glDebounceMs
+      : LutConfig.preview.renderDebounceMs;
+    this._renderTimer = setTimeout(() => {
+      this._renderTimer = null;
+      this._renderNow(false);
+    }, delay);
+  }
+
+  _freshCanvas() {
+    if (this._gl) {
+      try { this._gl.dispose(); } catch (_) {}
+      this._gl = null;
+    }
+    const old = this._els.canvas;
+    const fresh = old.cloneNode(false);
+    fresh.width = 1;
+    fresh.height = 1;
+    old.replaceWith(fresh);
+    this._els.canvas = fresh;
+    this._ctx2d = null;
+    this._imageData = null;
+  }
+
+  _draw(rgba) {
+    const canvas = this._els.canvas;
+    const ctx = this._ctx2d || (this._ctx2d = canvas.getContext('2d'));
+    if (!ctx) throw new Error('2D 画布不可用');
+    if (!this._imageData || this._imageData.width !== this._width || this._imageData.height !== this._height) {
+      this._imageData = ctx.createImageData(this._width, this._height);
+    }
+    this._imageData.data.set(rgba);
+    ctx.putImageData(this._imageData, 0, 0);
+    this._hasDrawn = true;
+    this._hideMsg();
+  }
+
+  _drawGl(compare, look, strength, key, t0) {
+    const useCompare = compare || !look;
+    this._gl.render(useCompare ? null : look, strength, {
+      grid: LutConfig.preview.enableGrid,
+      compare: useCompare,
+    });
+    this._gl.gl.finish();
+    this._lastMs = Math.max(0, Math.round(((performance && performance.now) ? performance.now() : Date.now()) - t0));
+    this._lastKey = key;
+    this._hasDrawn = true;
+    this._hideMsg();
+    this._updateMeta();
+    if (look && !useCompare) {
+      logDebug('preview', '4K 渲染完成', `${look.code || look.name || look.slot} · 强度 ${Math.round(strength * 100)}% · ${this._lastMs} ms`);
+    }
+  }
+
+  _renderNow(force) {
+    if (!this._width || !this._height) return;
+    if (!this._gl && !this._linear && !this._srcRgba) return;
+
+    const { pack, look } = this._findLook();
+    const strength = store.strength;
+    const compare = !!store.compare;
+    this._updateMeta();
+
+    const useGL = this._mode === 'linear_gl' && !!this._gl;
+    if (!useGL && !this._linear && !this._srcRgba) return;
+
+    if (!look && !useGL) {
+      const rgba = this._mode === 'linear' ? this._stockRgba : this._srcRgba.data;
+      if (rgba) this._draw(rgba);
+      return;
+    }
+
+    const key = [
+      this._mode, this._width, this._height,
+      pack ? pack.id : '-', look ? look.slot : '-', strength.toFixed(3),
+      look && look.hasGrid ? 'g' : 'n', this._sourceRevision || 0,
+    ].join('|');
+
+    if (!force && key === this._lastKey && this._hasDrawn) {
+      if (!useGL && this._lastRgba) this._draw(this._lastRgba);
+      return;
+    }
+
+    if (useGL) {
+      const token = ++this._renderSeq;
+      if (!this._hasDrawn) this._showMsg('4K 渲染中…');
+      requestAnimationFrame(() => {
+        if (token !== this._renderSeq) return;
+        if (!this._gl || this._mode !== 'linear_gl') return;
+        const t0 = (performance && performance.now) ? performance.now() : Date.now();
+        try {
+          this._drawGl(compare, look, strength, key, t0);
+        } catch (e) {
+          console.error(e);
+          this._showMsg(`4K 渲染失败：${errText(e)}`);
+          logError('preview', '4K 渲染失败', { look: look && (look.code || look.slot), error: errText(e) });
+          toast(`渲染失败：${errText(e)}`, 'bad');
+        }
+      });
+      return;
+    }
+
+    if (compare) {
+      const rgba = this._mode === 'linear' ? this._stockRgba : this._srcRgba.data;
+      if (rgba) this._draw(rgba);
+      return;
+    }
+
+    const token = ++this._renderSeq;
+    if (!this._hasDrawn) this._showMsg('渲染中…');
+    requestAnimationFrame(() => {
+      if (token !== this._renderSeq) return;
+      if (!this._width || !this._height) return;
+      const t0 = (performance && performance.now) ? performance.now() : Date.now();
+      let rgba;
+      try {
+        if (this._mode === 'linear') {
+          rgba = renderLinearPixels(this._linear, this._width, this._height, look, strength, {
+            grid: LutConfig.preview.enableGrid,
+          });
+        } else {
+          rgba = renderLookPixels(this._srcRgba.data, this._width, this._height, look, strength, {
+            grid: LutConfig.preview.enableGrid,
+          });
+        }
+        this._lastMs = Math.max(0, Math.round(((performance && performance.now) ? performance.now() : Date.now()) - t0));
+        this._lastKey = key;
+        this._lastRgba = rgba;
+        this._draw(rgba);
+        this._updateMeta();
+        logDebug('preview', '渲染完成', `${look.code || look.name || look.slot} · 强度 ${Math.round(strength * 100)}% · ${this._lastMs} ms`);
+      } catch (e) {
+        console.error(e);
+        this._showMsg(`渲染失败：${errText(e)}`);
+        logError('preview', '渲染失败', { look: look && (look.code || look.slot), error: errText(e) });
+        toast(`渲染失败：${errText(e)}`, 'bad');
+      }
+    });
+  }
+
+  _paintSendNotice(kind, text) {
+    const el = this._els.sendNotice;
+    if (!text) {
+      el.hidden = true;
+      el.textContent = '';
+      return;
+    }
+    el.hidden = false;
+    el.className = `lut-notice ${kind || 'info'}`.trim();
+    el.textContent = text;
+  }
+
+  _paintSendConfirm() {
+    const c = this._sendConfirmData;
+    if (!c) {
+      this._els.sendConfirm.hidden = true;
+      return;
+    }
+    this._els.sendConfirm.hidden = false;
+    this._els.sendConfirmText.textContent =
+      `相机上已有同名包「${c.stem}.bin」，要用当前选中的滤镜包覆盖上传吗？`;
+  }
+
+  _paintSendButton() {
+    const btn = this._els.sendToCamera;
+    btn.disabled = this._sending;
+    btn.textContent = this._sending ? '传输中…' : '传输到相机';
+  }
+
+  async _sendPack(overwrite = false) {
+    if (this._sending) return;
+    const { pack } = this._findLook();
+    if (!pack) {
+      this._paintSendNotice('warn', '请先选择一个本地滤镜包');
+      return;
+    }
+    const bytes = getPackBytes(pack);
+    if (!bytes || !bytes.length) {
+      this._paintSendNotice('bad', '读取当前滤镜包字节失败');
+      return;
+    }
+    const stem = getPackStem(pack);
+    this._sending = true;
+    this._sendConfirmData = null;
+    this._paintSendConfirm();
+    this._paintSendNotice('', '');
+    this._paintSendButton();
+    logInfo('preview', '传输到相机', `${stem}.bin · ${bytes.length} B · overwrite=${overwrite}`);
+    try {
+      const d = await uploadPackToCamera(pack, bytes, { stem, overwrite });
+      const p = d.pack || {};
+      const msg = `${d.overwritten || overwrite ? '已覆盖' : '已传输'} ${p.name || stem}.bin 到相机（v${p.version || '?'}，${p.count != null ? p.count : '?'} Looks）`;
+      this._paintSendNotice('ok', msg);
+      toast('已传输到相机', 'ok');
+      logInfo('preview', '传输到相机成功', msg);
+      document.dispatchEvent(new CustomEvent('a7clut:camera-updated', { detail: { name: p.name || stem, overwritten: !!(d.overwritten || overwrite) } }));
+    } catch (e) {
+      if (e && e.code === 'exists') {
+        this._sendConfirmData = { stem, pack, bytes };
+        this._paintSendConfirm();
+        this._paintSendNotice('warn', `相机上已有同名包「${stem}.bin」，请确认是否覆盖上传。`);
+        logWarn('preview', '传输遇到同名包，等待覆盖确认', stem);
+      } else {
+        const msg = cameraErrorText(e);
+        this._paintSendNotice('bad', `传输失败：${msg}`);
+        logError('preview', '传输到相机失败', { stem, error: msg });
+        toast(`传输失败：${msg}`, 'bad');
+      }
+    } finally {
+      this._sending = false;
+      this._paintSendButton();
+    }
+  }
+
+  async _loadSrgbFromSrc(src) {
+    const img = await loadImageFromSrc(src);
+    const sw = img.naturalWidth || img.width;
+    const sh = img.naturalHeight || img.height;
+    if (!sw || !sh) throw new Error('监看图尺寸无效');
+    const scale = Math.min(LutConfig.preview.maxWidth / sw, LutConfig.preview.maxHeight / sh, 1);
+    const w = Math.max(1, Math.round(sw * scale));
+    const h = Math.max(1, Math.round(sh * scale));
+    const off = document.createElement('canvas');
+    off.width = w;
+    off.height = h;
+    const ctx = off.getContext('2d', { willReadFrequently: true });
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, w, h);
+    this._width = w;
+    this._height = h;
+    this._srcRgba = ctx.getImageData(0, 0, w, h);
+    this._linear = null;
+    this._stockRgba = null;
+    this._mode = 'srgb';
+  }
+
+  async _loadMonitor() {
+    this._hasDrawn = false;
+    this._lastKey = '';
+    this._lastRgba = null;
+    this._lastMs = 0;
+    this._sourceRevision = (this._sourceRevision || 0) + 1;
+    this._showMsg('加载监看图…');
+    this._custom = getCustomMonitor();
+    this._freshCanvas();
+    logDebug('preview', '加载监看图', this._custom ? `自定义：${this._custom.name}` : '内置 camera-linear（4K WebGL）');
+    this._syncControls(false);
+    try {
+      if (this._custom) {
+        await this._loadSrgbFromSrc(this._custom.dataUrl);
+        this._sourceLabel = `自定义监看图：${this._custom.name}`;
+      } else {
+        let glReady = false;
+        if (LutConfig.preview.renderer !== 'cpu') {
+          try {
+            const data = await fetchMonitorBuffer(LutConfig.preview.linearAsset);
+            const gl = new WebGLLinearRenderer(this._els.canvas);
+            const dim = gl.uploadLinear(data.buffer);
+            this._gl = gl;
+            this._width = dim.width;
+            this._height = dim.height;
+            this._linear = null;
+            this._srcRgba = null;
+            this._stockRgba = null;
+            this._mode = 'linear_gl';
+            this._sourceLabel = `内置监看图：ARW 预解码 camera-linear ${dim.width}×${dim.height}（4K · WebGL）`;
+            glReady = true;
+            this._freshTimer = null;
+            logInfo('preview', '4K WebGL 监看图就绪', `${dim.width}×${dim.height} · maxTex=${gl.maxTex}`);
+          } catch (e) {
+            logWarn('preview', '4K WebGL 初始化失败，回退 CPU 轻量监看图', errText(e));
+            if (this._gl) {
+              try { this._gl.dispose(); } catch (_) {}
+              this._gl = null;
+            }
+            this._freshCanvas();
+          }
+        }
+        if (!glReady) {
+          try {
+            const data = await fetchBuiltinLinear(LutConfig.preview.linearFallbackAsset);
+            this._width = data.width;
+            this._height = data.height;
+            this._linear = data.linear;
+            this._srcRgba = null;
+            this._stockRgba = renderLinearAsStock(this._linear, this._width, this._height);
+            this._mode = 'linear';
+            this._sourceLabel = `内置监看图：ARW 预解码 camera-linear ${data.width}×${data.height}（CPU 回退）`;
+          } catch (e) {
+            logWarn('preview', 'camera-linear 监看图加载失败，回退 sRGB JPG', errText(e));
+            await this._loadSrgbFromSrc(LutConfig.preview.asset);
+            this._sourceLabel = '内置监看图（sRGB 回退）';
+          }
+        }
+      }
+      if (this._mode !== 'linear_gl') {
+        this._els.canvas.width = this._width;
+        this._els.canvas.height = this._height;
+      }
+      this._updateMeta();
+      this._renderNow(true);
+      logInfo('preview', '监看图就绪', `${this._mode} · ${this._width}×${this._height} · ${this._sourceLabel}`);
+    } catch (e) {
+      console.error(e);
+      this._showMsg(`监看图加载失败：${errText(e)}`);
+      logError('preview', '监看图加载失败', errText(e));
+    }
+  }
+
+  async _replaceMonitor() {
+    if (this._replacing) return;
+    this._replacing = true;
+    this._els.replaceMonitor.disabled = true;
+    try {
+      const picked = await pickImage();
+      if (!picked) {
+        logInfo('preview', '更换监看图已取消');
+        return;
+      }
+      logInfo('preview', '选择监看图', `${picked.name} · ${picked.bytes.length} B`);
+      this._showMsg('处理图片中…');
+      const processed = await preprocessMonitorImage(picked.bytes);
+      saveCustomMonitor(processed.dataUrl, picked.name || '自定义监看图');
+      toast('已更换监看图', 'ok');
+      logInfo('preview', '已保存自定义监看图', `${picked.name} · ${processed.dataUrl.length} chars`);
+      this._custom = getCustomMonitor();
+      await this._loadMonitor();
+    } catch (e) {
+      if (e && e.name === 'NotAllowedError') {
+        toast('需要在系统文件选择器里允许选择图片', 'bad');
+      } else {
+        toast(`更换监看图失败：${errText(e)}`, 'bad');
+      }
+      logError('preview', '更换监看图失败', errText(e));
+    } finally {
+      this._replacing = false;
+      this._els.replaceMonitor.disabled = false;
+    }
+  }
+
+  async _resetMonitor() {
+    if (this._replacing) return;
+    clearCustomMonitor();
+    this._custom = null;
+    toast('已恢复内置 camera-linear 监看图', 'ok');
+    logInfo('preview', '已恢复默认 camera-linear 监看图');
+    await this._loadMonitor();
+  }
+}
+
+if (!customElements.get('lut-preview')) {
+  customElements.define('lut-preview', LutPreview);
+}

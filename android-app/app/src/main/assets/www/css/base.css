@@ -1,0 +1,377 @@
+/* ============================================================
+   A7C LUT Studio · 基础样式与通用控件
+   ============================================================ */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  min-height: 100vh;
+  font-family: var(--lut-font);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--lut-text);
+  background-color: var(--lut-bg);
+  background-image:
+    radial-gradient(900px 520px at 12% -8%, var(--lut-bg-glow-1), transparent 62%),
+    radial-gradient(820px 520px at 102% 4%, var(--lut-bg-glow-2), transparent 58%);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: var(--lut-accent);
+}
+
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+::-webkit-scrollbar-thumb {
+  background: #33404d;
+  border-radius: 99px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--lut-focus-ring);
+}
+
+.lut-mono {
+  font-family: var(--lut-mono);
+  font-size: 12px;
+}
+
+.lut-muted {
+  color: var(--lut-muted);
+}
+
+.lut-nowrap {
+  white-space: nowrap;
+}
+
+/* ---------- 按钮 ---------- */
+.lut-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--lut-control-h);
+  padding: 0 13px;
+  border-radius: var(--lut-radius-sm);
+  border: 1px solid var(--lut-border);
+  background: var(--lut-panel-2);
+  color: var(--lut-text);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease, opacity 0.15s ease;
+  user-select: none;
+}
+.lut-btn:hover {
+  background: var(--lut-panel-3);
+  border-color: #3d4b59;
+}
+.lut-btn:active {
+  transform: translateY(1px);
+}
+.lut-btn:disabled,
+.lut-btn[aria-disabled="true"] {
+  opacity: 0.48;
+  cursor: not-allowed;
+  transform: none;
+}
+.lut-btn.primary {
+  background: linear-gradient(180deg, var(--lut-accent-strong), var(--lut-accent));
+  border-color: rgba(0, 0, 0, 0.25);
+  color: var(--lut-accent-ink);
+  font-weight: 700;
+}
+.lut-btn.primary:hover {
+  filter: brightness(1.04);
+  background: linear-gradient(180deg, var(--lut-accent-strong), var(--lut-accent));
+}
+.lut-btn.teal {
+  background: var(--lut-teal);
+  border-color: rgba(0, 0, 0, 0.25);
+  color: var(--lut-teal-ink);
+  font-weight: 700;
+}
+.lut-btn.ghost {
+  background: transparent;
+}
+.lut-btn.ghost:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.lut-btn.danger {
+  color: var(--lut-danger);
+  border-color: rgba(255, 112, 112, 0.35);
+  background: var(--lut-danger-bg);
+}
+.lut-btn.danger:hover {
+  background: rgba(255, 112, 112, 0.2);
+}
+.lut-btn.active,
+.lut-btn[aria-pressed="true"] {
+  background: rgba(243, 181, 68, 0.18);
+  border-color: rgba(243, 181, 68, 0.55);
+  color: var(--lut-accent-strong);
+}
+.lut-btn.small {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-radius: var(--lut-radius-xs);
+}
+
+/* ---------- 表单控件 ---------- */
+.lut-input,
+.lut-select {
+  width: 100%;
+  min-height: var(--lut-control-h);
+  padding: 0 10px;
+  border-radius: var(--lut-radius-sm);
+  border: 1px solid var(--lut-border);
+  background: #10151a;
+  color: var(--lut-text);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.lut-input::placeholder {
+  color: #61707e;
+}
+.lut-input:focus,
+.lut-select:focus {
+  border-color: rgba(243, 181, 68, 0.7);
+  box-shadow: var(--lut-focus-ring);
+}
+.lut-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 30px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--lut-muted) 50%), linear-gradient(135deg, var(--lut-muted) 50%, transparent 50%);
+  background-position: calc(100% - 15px) 16px, calc(100% - 10px) 16px;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+
+.lut-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  flex: 1 1 140px;
+}
+.lut-field > span {
+  font-size: 12px;
+  color: var(--lut-muted);
+}
+.lut-field.grow {
+  flex: 2 1 180px;
+}
+
+.lut-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 24px;
+  background: transparent;
+  margin: 0;
+  cursor: pointer;
+}
+.lut-range::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--lut-accent) var(--fill, 100%), #2b3641 var(--fill, 100%));
+}
+.lut-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -6.5px;
+  border-radius: 50%;
+  background: #fff6e0;
+  border: 2px solid var(--lut-accent);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+.lut-range::-moz-range-track {
+  height: 5px;
+  border-radius: 99px;
+  background: #2b3641;
+}
+.lut-range::-moz-range-progress {
+  height: 5px;
+  border-radius: 99px;
+  background: var(--lut-accent);
+}
+.lut-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff6e0;
+  border: 2px solid var(--lut-accent);
+}
+
+/* ---------- 徽标 / 提示条 ---------- */
+.lut-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--lut-border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--lut-text-2);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.lut-badge.accent {
+  color: var(--lut-accent-strong);
+  border-color: rgba(243, 181, 68, 0.42);
+  background: rgba(243, 181, 68, 0.12);
+}
+.lut-badge.teal {
+  color: var(--lut-teal);
+  border-color: rgba(76, 201, 192, 0.4);
+  background: rgba(76, 201, 192, 0.1);
+}
+.lut-badge.ok {
+  color: var(--lut-ok);
+  border-color: rgba(111, 214, 127, 0.38);
+  background: rgba(111, 214, 127, 0.1);
+}
+.lut-badge.warn {
+  color: var(--lut-warn);
+  border-color: rgba(255, 180, 84, 0.4);
+  background: rgba(255, 180, 84, 0.1);
+}
+.lut-badge.danger {
+  color: var(--lut-danger);
+  border-color: rgba(255, 112, 112, 0.4);
+  background: var(--lut-danger-bg);
+}
+
+.lut-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: var(--lut-radius-sm);
+  border: 1px solid var(--lut-border);
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--lut-text-2);
+  font-size: 12.5px;
+  line-height: 1.45;
+  word-break: break-word;
+}
+.lut-notice.ok {
+  color: var(--lut-ok);
+  border-color: rgba(111, 214, 127, 0.35);
+  background: rgba(111, 214, 127, 0.08);
+}
+.lut-notice.warn {
+  color: var(--lut-warn);
+  border-color: rgba(255, 180, 84, 0.38);
+  background: rgba(255, 180, 84, 0.08);
+}
+.lut-notice.bad {
+  color: #ff9b9b;
+  border-color: rgba(255, 112, 112, 0.38);
+  background: var(--lut-danger-bg);
+}
+
+.lut-inline-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 11px;
+  border-radius: var(--lut-radius-sm);
+  border: 1px solid rgba(255, 180, 84, 0.45);
+  background: rgba(255, 180, 84, 0.09);
+  color: #ffe0b3;
+  font-size: 12.5px;
+}
+.lut-inline-confirm .actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* ---------- 全局 toast ---------- */
+#toast-root {
+  position: fixed;
+  left: 50%;
+  bottom: max(22px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  width: min(88vw, 420px);
+}
+.lut-toast {
+  max-width: 100%;
+  padding: 9px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--lut-border);
+  background: rgba(19, 24, 29, 0.96);
+  color: var(--lut-text);
+  font-size: 13px;
+  box-shadow: var(--lut-shadow-soft);
+  animation: lut-toast-in 0.18s ease;
+  text-align: center;
+}
+.lut-toast.ok {
+  border-color: rgba(111, 214, 127, 0.5);
+  color: var(--lut-ok);
+}
+.lut-toast.bad,
+.lut-toast.error {
+  border-color: rgba(255, 112, 112, 0.5);
+  color: #ff9b9b;
+}
+.lut-toast.warn {
+  border-color: rgba(243, 181, 68, 0.55);
+  color: var(--lut-accent-strong);
+}
+@keyframes lut-toast-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}

@@ -1,0 +1,317 @@
+/* ============================================================
+   A7C LUT Studio · 页面布局（自由排版区在这里）
+   想改排列：改下面的 grid-template-columns，或直接移动 index.html 里的标签。
+   ============================================================ */
+.lut-shell {
+  width: 100%;
+  max-width: var(--lut-page-max);
+  margin: 0 auto;
+  padding: max(18px, env(safe-area-inset-top)) 16px calc(30px + env(safe-area-inset-bottom));
+}
+
+.lut-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 2px 2px;
+}
+
+.lut-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.lut-brand-mark {
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, var(--lut-accent-strong), #d99a2b);
+  color: var(--lut-accent-ink);
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: 0.3px;
+  box-shadow: 0 6px 18px rgba(243, 181, 68, 0.22);
+}
+.lut-brand h1 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.25;
+  letter-spacing: 0.2px;
+}
+.lut-brand p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--lut-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lut-version {
+  flex: 0 0 auto;
+  font-family: var(--lut-mono);
+  font-size: 11px;
+  color: var(--lut-muted);
+  padding: 4px 9px;
+  border: 1px solid var(--lut-border);
+  border-radius: 999px;
+}
+
+/* 主布局：默认自适应多列；预览卡 span-2 占满整行 */
+.lut-layout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--lut-card-min)), 1fr));
+  gap: var(--lut-gap);
+  align-items: start;
+}
+.lut-layout > * {
+  min-width: 0;
+}
+.lut-layout .span-2 {
+  grid-column: span 2;
+}
+/* 想要固定两列可以改成：grid-template-columns: repeat(2, minmax(0, 1fr)); */
+
+.lut-foot {
+  margin-top: 18px;
+  text-align: center;
+  font-size: 11.5px;
+  color: #61707e;
+}
+
+@media (max-width: 780px) {
+  .lut-shell {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .lut-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .lut-layout .span-2 {
+    grid-column: auto;
+  }
+  .lut-brand h1 {
+    font-size: 16.5px;
+  }
+  .lut-brand p {
+    font-size: 11.5px;
+  }
+}
+
+/* ============================================================
+   两页四宫格外壳 + 右上角设置 + 二级页面
+   ============================================================ */
+.lut-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+.lut-icon-btn {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  border: 1px solid var(--lut-border);
+  background: var(--lut-panel-2);
+  color: var(--lut-text-2);
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+.lut-icon-btn:hover {
+  background: var(--lut-panel-3);
+  color: var(--lut-text);
+}
+.lut-icon-btn:active {
+  transform: scale(0.96);
+}
+.lut-icon-btn.is-active {
+  color: var(--lut-accent-strong);
+  border-color: rgba(243, 181, 68, 0.55);
+  background: rgba(243, 181, 68, 0.12);
+}
+
+/* 一级 tab 栏 */
+.lut-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 5px;
+  margin-bottom: 16px;
+  border-radius: 15px;
+  border: 1px solid var(--lut-border);
+  background: rgba(15, 20, 25, 0.72);
+}
+.lut-tab {
+  min-height: 40px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--lut-muted);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.lut-tab:hover {
+  color: var(--lut-text-2);
+}
+.lut-tab.on {
+  background: linear-gradient(180deg, rgba(243, 181, 68, 0.2), rgba(243, 181, 68, 0.1));
+  color: var(--lut-accent-strong);
+  box-shadow: inset 0 0 0 1px rgba(243, 181, 68, 0.35);
+}
+
+.lut-main {
+  min-height: 52vh;
+}
+.lut-page[hidden] {
+  display: none !important;
+}
+
+/* 四宫格入口 */
+.lut-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.lut-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  min-height: 132px;
+  padding: 15px 14px 13px;
+  text-align: left;
+  border-radius: var(--lut-radius);
+  border: 1px solid var(--lut-border);
+  background:
+    radial-gradient(260px 140px at 100% 0%, rgba(243, 181, 68, 0.07), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012)),
+    var(--lut-panel);
+  color: var(--lut-text);
+  box-shadow: var(--lut-shadow-soft);
+  transition: border-color 0.15s ease, transform 0.12s ease, background 0.15s ease;
+}
+.lut-tile:hover {
+  border-color: rgba(243, 181, 68, 0.45);
+  transform: translateY(-1px);
+}
+.lut-tile:active {
+  transform: translateY(0) scale(0.99);
+}
+.lut-tile-ico {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  border: 1px solid rgba(243, 181, 68, 0.24);
+  background: rgba(243, 181, 68, 0.1);
+  color: var(--lut-accent-strong);
+  margin-bottom: 2px;
+}
+.lut-tile-title {
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  line-height: 1.25;
+}
+.lut-tile-desc {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--lut-muted);
+  word-break: break-word;
+}
+
+/* 二级页面 */
+.lut-page-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lut-subbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 2px;
+}
+.lut-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 12px 0 8px;
+  border-radius: 10px;
+  border: 1px solid var(--lut-border);
+  background: var(--lut-panel-2);
+  color: var(--lut-text-2);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.lut-back:hover {
+  background: var(--lut-panel-3);
+  color: var(--lut-text);
+}
+.lut-subtitle {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--lut-text);
+  letter-spacing: 0.2px;
+}
+.lut-subpage-host > *[hidden] {
+  display: none !important;
+}
+.lut-settings-page .lut-subbar {
+  margin-bottom: 10px;
+}
+.lut-settings-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lut-gap);
+}
+
+@media (min-width: 860px) {
+  .lut-tile {
+    min-height: 146px;
+    padding: 18px 18px 15px;
+  }
+  .lut-tile-title {
+    font-size: 17px;
+  }
+  .lut-tile-desc {
+    font-size: 12.5px;
+  }
+  .lut-tile-grid {
+    gap: var(--lut-gap);
+  }
+}
+
+@media (max-width: 420px) {
+  .lut-tile {
+    min-height: 124px;
+    padding: 13px 12px 11px;
+    gap: 6px;
+  }
+  .lut-tile-ico {
+    width: 34px;
+    height: 34px;
+  }
+  .lut-tile-title {
+    font-size: 14.5px;
+  }
+  .lut-tile-desc {
+    font-size: 11.5px;
+  }
+  .lut-version {
+    display: none;
+  }
+}

@@ -1,0 +1,49 @@
+/* ============================================================
+   A7C LUT Studio · 主题变量（想改颜色/圆角/间距/卡片宽度，改这里）
+   ============================================================ */
+:root {
+  color-scheme: dark;
+
+  --lut-bg: #0b0e11;
+  --lut-bg-glow-1: rgba(243, 181, 68, 0.10);
+  --lut-bg-glow-2: rgba(76, 201, 192, 0.09);
+  --lut-bg-glow-3: rgba(0, 0, 0, 0);
+
+  --lut-panel: #161b20;
+  --lut-panel-2: #1d242b;
+  --lut-panel-3: #242d36;
+  --lut-border: #2c3742;
+  --lut-border-soft: rgba(255, 255, 255, 0.07);
+
+  --lut-text: #f2f6f9;
+  --lut-text-2: #c6d0d9;
+  --lut-muted: #8d9ba9;
+
+  --lut-accent: #f3b544;
+  --lut-accent-strong: #ffca66;
+  --lut-accent-ink: #221704;
+  --lut-teal: #4cc9c0;
+  --lut-teal-ink: #04211f;
+  --lut-ok: #6fd67f;
+  --lut-warn: #ffb454;
+  --lut-danger: #ff7070;
+  --lut-danger-bg: rgba(255, 112, 112, 0.12);
+
+  --lut-radius: 18px;
+  --lut-radius-sm: 10px;
+  --lut-radius-xs: 7px;
+
+  --lut-gap: 14px;
+  --lut-pad: 16px;
+  --lut-card-min: 340px;
+  --lut-page-max: 1240px;
+
+  --lut-shadow: 0 18px 45px rgba(0, 0, 0, 0.38);
+  --lut-shadow-soft: 0 6px 18px rgba(0, 0, 0, 0.22);
+
+  --lut-font: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --lut-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+
+  --lut-control-h: 38px;
+  --lut-focus-ring: 0 0 0 3px rgba(243, 181, 68, 0.28);
+}
