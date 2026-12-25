@@ -100,11 +100,9 @@ a7c-lut-studio/
 
 - **edwardvon**：`a7c_custom_lut`（GPL-3.0，LUTMGR 7790 网页管理与 LUT 管线/渲染链、DLNA RAW 两处补丁语义）与 `a7c_lut_studio`（渲染/打包格式参考）
 - **kalicyh**：`ImagingEdge-Next`（MIT，DLNA 协议流程与扫码解析参考）
-- **Zephyr73**：`SonyCompanion`（GPL-3.0，Sony BLE `8000CC00` 协议文档与流程参考）
-- **nolan2628**：`ZVE10-Plugin`（GPL-3.0，参考）
-- **chanhf**：`zvc-lut-library`（在线滤镜库）
+- **harrisonzhenghanyu-web**：`zvc-lut-library`（在线滤镜库测试滤镜来源）
 - **HYPOXIC**：《Sony Camera BLE Control Protocol》技术文章
-- 特别感谢 **王总、郑星星儿、cmsang，以及 a7c 交流群开发者们** 夜以继日的开发和测试。
+- 特别感谢 **王总、郑星星儿、cmsang，以及 a7c 逆向交流群开发者们** 夜以继日的开发和测试。
 
 ## 许可
 
