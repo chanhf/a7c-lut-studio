@@ -123,13 +123,13 @@ async function openConnect(page) {
     await page.click('#btn-settings');
     await page.waitForSelector('lut-settings .lut-about');
     const about = await page.evaluate(() => document.querySelector('lut-settings .lut-about')?.textContent.replace(/\s+/g, ' ').trim());
-    check('顶栏版本号 v0.2.9 且品牌副标题显示作者 Evan', info.version === 'v0.2.9' && /作者 Evan/.test(info.sub || ''), JSON.stringify(info));
-    check('设置页关于显示「索创 v0.2.9 · 作者：Evan」', /索创 v0\.2\.9/.test(about || '') && /作者：Evan/.test(about || ''), about);
+    check('顶栏版本号 v0.3.0 且品牌副标题显示作者 Evan', info.version === 'v0.3.0' && /作者 Evan/.test(info.sub || ''), JSON.stringify(info));
+    check('设置页关于显示「索创 v0.3.0 · 作者：Evan」', /索创 v0\.3\.0/.test(about || '') && /作者：Evan/.test(about || ''), about);
     check('C 场景无 pageerror / console.error', errors.length === 0, errors.join(' | '));
     await context.close();
   }
 
-  // E. 相机 NFC 是无 NDEF 的 FeliCa 标签：冷启动也要直接进连接页并自动触发蓝牙唤醒→连热点→读相册
+  // E. 相机 NFC 是无 NDEF 的 FeliCa 标签：冷启动也进入连接页，提示需改用二维码/手动连接（不再触发蓝牙唤醒）
   {
     const { context, page, errors } = await newPage(browser, () => {
       const payload = JSON.stringify({
@@ -139,41 +139,40 @@ async function openConnect(page) {
       });
       window.__mockState.pendingNfc = payload;
     });
+    await page.waitForSelector('lut-transfer-connect [data-role="qr"]', { state: 'visible', timeout: 12000 });
     await page.waitForFunction(() => {
-      const g = document.querySelector('lut-transfer-gallery');
-      return g && g.offsetParent !== null && g.querySelectorAll('.lut-photo-card').length === 3
-        && g.querySelector('[data-role="reading"]')?.hidden === true;
-    }, { timeout: 12000 });
+      const e = document.querySelector('lut-transfer-connect [data-role="linkError"]');
+      return e && !e.hidden && /没有 Wi-Fi 连接信息/.test(e.textContent || '');
+    }, { timeout: 6000 });
     const info = await page.evaluate(() => {
       const log = window.__mockLog || [];
       const logs = (window.LutLog?.getLogs ? window.LutLog.getLogs() : []).map((x) => `${x.component}:${x.action}:${x.detail || ''}`);
       return {
         ble: log.filter((x) => x.kind === 'bleWake'),
         join: log.filter((x) => x.kind === 'joinWifi'),
+        error: document.querySelector('lut-transfer-connect [data-role="linkError"]')?.textContent.trim() || '',
         logs,
         version: document.querySelector('#app-version')?.textContent.trim(),
       };
     });
-    check('NFC 无 NDEF 的 FeliCa 标签冷启动自动进入连接页并触发 BLE',
-      info.ble.length === 1 && info.logs.some((x) => x.includes('app:NFC 拉起')) && info.logs.some((x) => x.includes('nfc.bleTrigger')),
-      JSON.stringify({ ble: info.ble, logs: info.logs.filter((x) => x.includes('NFC') || x.includes('nfc') || x.includes('ble')) }));
-    check('NFC 触发 BLE 后自动连相机热点并打开相册',
-      info.join.length === 1 && info.join[0].ssid === 'DIRECT-WAKE:ILCE-7C',
-      JSON.stringify(info.join));
-    check('NFC 日志包含 tech=NfcF 与 cameraFeliCa 标记',
-      info.logs.some((x) => x.includes('nfc.tag') && x.includes('tech=NfcF')) && info.logs.some((x) => x.includes('nfc.cameraFeliCa')), '');
+    check('NFC 无 NDEF 的 FeliCa 标签冷启动进入连接页并提示改用二维码/手动连接',
+      info.ble.length === 0 && info.join.length === 0 && /没有 Wi-Fi 连接信息/.test(info.error) && /蓝牙唤醒已移除/.test(info.error) && info.logs.some((x) => x.includes('app:NFC 拉起')),
+      JSON.stringify({ ble: info.ble, join: info.join, error: info.error, logs: info.logs.filter((x) => x.includes('NFC') || x.includes('nfc')).slice(0, 4) }));
+    check('FeliCa 标签不会调用蓝牙或自动连热点', info.ble.length === 0 && info.join.length === 0, JSON.stringify({ ble: info.ble, join: info.join }));
+    check('NFC 日志包含 tech=NfcF、cameraFeliCa 与 noCredential 标记',
+      info.logs.some((x) => x.includes('nfc.tag') && x.includes('tech=NfcF')) && info.logs.some((x) => x.includes('nfc.cameraFeliCa')) && info.logs.some((x) => x.includes('transfer-connect:nfc.noCredential')), '');
     check('E 场景无 pageerror / console.error', errors.length === 0, errors.join(' | '));
     await context.close();
   }
 
-  // F. 实测 A7C NFC：application/x-sony-pmm 记录直接带 SSID/密码 + IEM AAR；不触发 BLE，直接连热点读相册
+  // F. 实测 A7C NFC：application/x-sony-pmm 记录直接带 SSID/密码 + IEM AAR；直接连热点读相册
   {
     const { context, page, errors } = await newPage(browser, () => {
       window.__mockState.pendingNfc = JSON.stringify({
         ok: true,
         tech: ['android.nfc.tech.NfcF', 'android.nfc.tech.Ndef'],
         records: [
-          { tnf: 4, type: 'application/x-sony-pmm', payload: 'AAEAARAQAAATRElSRUNULWF6RTE6SUxDRS03QxABAAhwVWdKejRHZw==' },
+          { tnf: 4, type: 'application/x-sony-pmm', payload: 'AAEAARAQAAATRElSRUNULWF6RTE6SUxDRS03QxABAAhERU1PMTIzNA==' },
           { tnf: 4, type: 'android.com:pkg', payload: 'Y29tLnNvbnkucGxheW1lbW9yaWVzLm1vYmlsZQ==' },
         ],
       });
@@ -192,7 +191,7 @@ async function openConnect(page) {
         logs,
       };
     });
-    check('A7C 的 application/x-sony-pmm 标签解析为 Wi-Fi 并自动直连（不走 BLE）',
+    check('A7C 的 application/x-sony-pmm 标签解析为 Wi-Fi 并自动直连',
       info.join.length === 1 && info.join[0].ssid === 'DIRECT-azE1:ILCE-7C' && info.join[0].pwdLen === 8 && info.ble.length === 0,
       JSON.stringify({ join: info.join, ble: info.ble, logs: info.logs.filter((x) => x.includes('nfc') || x.includes('wifi')) }));
     check('A7C NFC 日志显示 SONY-PMM 解析成功', info.logs.some((x) => x.includes('nfc.parsed') && x.includes('SONY-PMM') && x.includes('DIRECT-azE1:ILCE-7C')), '');

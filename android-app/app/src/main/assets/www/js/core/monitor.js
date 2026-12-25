@@ -5,9 +5,20 @@ export const MONITOR_MAGIC = 'ZVCRAW01';
 
 /**
  * 解析 ZVCRAW01 资源：20 字节头 + int16 LE 线性 RGB（值 = round(linear * 16383)）。
+ * flags=0：16-bit 样本交错存放；flags=1：字节平面重排（全部高字节在前、全部低字节在后，无损、更易压缩）。
  * @param {ArrayBuffer} buffer
  * @returns {{width:number,height:number,linear:Float32Array}}
  */
+export function decodeZvcRawSamples(buffer, flags, count) {
+  if (flags === 0) return new Uint16Array(buffer, 20, count);
+  const bytes = new Uint8Array(buffer);
+  const hi = 20;
+  const lo = 20 + count;
+  const out = new Uint16Array(count);
+  for (let i = 0; i < count; i += 1) out[i] = (bytes[hi + i] << 8) | bytes[lo + i];
+  return out;
+}
+
 export function parseMonitorRaw(buffer) {
   if (!buffer || buffer.byteLength < 20) throw new Error('camera-linear 监看图数据为空');
   const head = new Uint8Array(buffer, 0, 8);
@@ -19,13 +30,16 @@ export function parseMonitorRaw(buffer) {
   const height = dv.getUint32(12, true);
   const flags = dv.getUint32(16, true);
   if (!width || !height || width > 4096 || height > 4096) throw new Error('监看图尺寸异常');
-  if (flags !== 0) throw new Error(`不支持的监看图格式 flags=${flags}`);
+  if (flags !== 0 && flags !== 1) throw new Error(`不支持的监看图格式 flags=${flags}`);
   const count = width * height * 3;
   const expected = 20 + count * 2;
   if (buffer.byteLength < expected) throw new Error('camera-linear 监看图数据不完整');
-  const i16 = new Int16Array(buffer, 20, count);
+  const u16 = decodeZvcRawSamples(buffer, flags, count);
   const linear = new Float32Array(count);
-  for (let i = 0; i < count; i++) linear[i] = i16[i] / 16383.0;
+  for (let i = 0; i < count; i++) {
+    const v = u16[i];
+    linear[i] = (v >= 0x8000 ? v - 0x10000 : v) / 16383.0;
+  }
   return { width, height, linear };
 }
 
@@ -43,7 +57,7 @@ export async function fetchMonitorBuffer(url) {
   const height = dv.getUint32(12, true);
   const flags = dv.getUint32(16, true);
   if (!width || !height || width > 8192 || height > 8192) throw new Error('监看图尺寸异常');
-  if (flags !== 0) throw new Error(`不支持的监看图格式 flags=${flags}`);
+  if (flags !== 0 && flags !== 1) throw new Error(`不支持的监看图格式 flags=${flags}`);
   const expected = 20 + width * height * 3 * 2;
   if (buffer.byteLength < expected) throw new Error('camera-linear 监看图数据不完整');
   return { width, height, flags, buffer };

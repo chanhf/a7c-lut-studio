@@ -1,7 +1,7 @@
 # 生成「索创 UI 可编辑包」zip：把 www 里的界面文件与预览/打包脚本放在 zip 根目录。
-# 用法： pwsh -File tools\pack_ui_editable.ps1 [-VersionName 0.2.9]
+# 用法： pwsh -File tools\pack_ui_editable.ps1 [-VersionName 0.3.0]
 param(
-    [string]$VersionName = '0.2.9'
+    [string]$VersionName = '0.3.0'
 )
 
 $ErrorActionPreference = 'Stop'

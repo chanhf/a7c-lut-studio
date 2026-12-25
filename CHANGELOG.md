@@ -1,5 +1,19 @@
 # 更新记录（CHANGELOG）
 
+## v0.3.0 更新（2026-12-26）
+
+- **移除蓝牙唤醒**：删除 `SonyBleWake.java`、`MainActivity` 的 `bleWake()` 桥/蓝牙权限请求/`onDestroy` 蓝牙清理、前端 `bridge.js`/`camera_link.js` 的 BLE 事件与按钮；连接页移除蓝牙按钮和 BLE 日志监听。Manifest 去掉 `BLUETOOTH`、`BLUETOOTH_ADMIN`、`BLUETOOTH_SCAN`、`BLUETOOTH_CONNECT`、`ACCESS_FINE_LOCATION`、`bluetooth_le` 特性，保留 Wi‑Fi/NFC/相机/网络权限。读到无凭据的 FeliCa 相机标签时改为提示改用二维码或手动连接，不再尝试蓝牙。
+- **相机热点优先 5GHz**：`MainActivity.joinWifiInternal` 改走 `requestCameraWifi(id, ssid, pwd, allowFallback)`：
+  - API 34+：`WifiNetworkSpecifier.Builder.setPreferredChannelsFrequenciesMhz` 传入 5GHz 频率列表，无 5GHz 时系统可自动回退 2.4GHz；
+  - API 31–33：`setBand(ScanResult.WIFI_BAND_5_GHZ)` 严格只匹配 5GHz，`onUnavailable` 时自动回退不限频段重试（严格请求超时 15 秒，普通请求 40 秒）；
+  - Android 11 及以下无频段参数，交给系统；
+  - 连接成功后读 `NetworkCapabilities.getTransportInfo()` / `WifiManager.getConnectionInfo()` 的频率，日志与提示显示 `5GHz` / `2.4GHz`。
+- **APK 优化（无损）**：`ZVCRAW01` 新增 `flags=1` 字节平面格式（20 字节头后先全部样本高字节、再低字节），`monitor_4k.raw`（49,766,420 B）与 `monitor.raw`（924,500 B）均已转换，`monitor.js`/`renderer_gl.js` 同时支持 flags 0/1；构建脚本改为 `aapt2` 不直接打 assets，Python 以 `ZIP_DEFLATED, level=9` 合入所有 assets 与 `classes.dex`，`d8 --release`。
+- **体积**：APK `27,438,451 B`（v0.2.9 为 `34,622,835 B`，减少 `7,184,384 B`，约 **20.7%**）；`monitor_4k.raw` 压缩后约 26.4 MB（原约 33.4 MB）。
+- **版本/交付物**：`0.3.0` / versionCode 12；`A7C-LUT-Studio-v0.3.0.apk` SHA-256 `8547aa95640c2f0b28a6079eccc711dbfdf33b785cadf2a8831970112d9943fd`；`Suochuang-UI-editable-v0.3.0.zip` 771,984 B，SHA-256 `360cbd2f0920062a153707109ff92de00a2fc00a8a7879bc700e4b1dae1b6166`；`monitor_4k.raw` 新 SHA-256 `84ba281be9357f61ff06ea3e7e1fc85c49abc8dec92135a0cee4595431c7c191`；`monitor.raw` 新 SHA-256 `5ea5ff766841f72d403a23a99713cc5dc3d5beb5f6a4898af98f9bbb7b7f520a`。
+- **测试**：新增 `ui_v030_check.cjs` 11/11 通过（BLE 清理、5GHz API、版本、d8 --release / zip level9、内置监看源 flags=1、flags0/1 解码一致）；`ui_v029` 8/8、`ui_v024` 22/22、`ui_v023` 16/16、`ui_v022` 15/15、`ui_v021` 16/16、`ui_v020` 52/52、`camera_link_unit`、`dlna_unit` 全部通过；`aapt2` 权限清单无蓝牙/定位；`apksigner` v2/v3 通过。
+- **仍需真机验证**：v0.3.0 覆盖安装/启动、5GHz 优先与 2.4GHz 回退实际行为（本机无 Android 设备）；App 内 UI zip 导入与 NFC 连接仍待真机确认。
+
 ## v0.2.9 更新（2026-12-26）
 
 - **免安卓环境修改界面**：设置页新增「界面修改包（免安卓环境）」卡片；支持在 App 内直接选择 zip 界面修改包并解压覆盖到 `Android/data/com.chanhf.a7clut/files/ui/`，自动重载生效；支持二次确认「清除界面覆盖」恢复 APK 内置界面。原生桥新增 `AndroidLut.pickUiZip(id)` / `clearUiOverlay(id)` / `uiOverlayStatus()`。

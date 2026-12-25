@@ -1,4 +1,4 @@
-// v0.2.3 UI 回归：蓝牙唤醒热点连接 / NFC 冷启动拉起 / 传图第三项 J+R
+// v0.3.0 UI 回归：蓝牙唤醒移除 / 扫码连接 / NFC 冷启动拉起 / 传图第三项 J+R
 // 运行：node test/ui_v023_check.cjs
 const { chromium } = require('C:/Users/ccchf/AppData/Local/Doubao/User Data/Profile 2/.doubao/agent_mode/workspace/ui_test_runner/node_modules/playwright-core');
 const http = require('http');
@@ -62,7 +62,7 @@ async function newPage(browser, { pendingNfc = '' } = {}) {
 
 async function openConnect(page) {
   await page.click('[data-page="transfer"] [data-open="transfer-connect"]');
-  await page.waitForSelector('lut-transfer-connect [data-role="ble"]', { state: 'visible' });
+  await page.waitForSelector('lut-transfer-connect [data-role="qr"]', { state: 'visible' });
 }
 
 (async () => {
@@ -72,38 +72,38 @@ async function openConnect(page) {
     args: ['--no-sandbox', '--enable-webgl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'],
   });
 
-  // ============ A. 蓝牙唤醒热点 → 连接 → 相册第三项 J+R ============
+  // ============ A. 蓝牙入口已移除 → 扫码连接 → 相册第三项 J+R ============
   {
     const { context, page, errors } = await newPage(browser);
     await openConnect(page);
     const ui = await page.evaluate(() => ({
-      ble: document.querySelector('lut-transfer-connect [data-role="ble"]')?.textContent.trim(),
+      ble: document.querySelector('lut-transfer-connect [data-role="ble"]') ? true : false,
       hint: document.querySelector('lut-transfer-connect .lut-link-head .lut-hint')?.textContent.trim(),
       nfc: document.querySelector('lut-transfer-connect [data-role="nfcHint"]')?.textContent.trim(),
     }));
-    check('连接页有「蓝牙唤醒并连接」按钮与说明', ui.ble === '蓝牙唤醒并连接' && /蓝牙/.test(ui.hint || '') && /NFC/.test(ui.hint || ''), JSON.stringify(ui));
+    check('连接页已移除「蓝牙唤醒并连接」按钮，提示 5GHz 优先且保留 NFC', !ui.ble && !/蓝牙/.test(ui.hint || '') && /5GHz/.test(ui.hint || '') && /NFC/.test(ui.hint || ''), JSON.stringify(ui));
     check('NFC 提示不再要求 App 必须在前台', /未开 App 也会拉起/.test(ui.nfc || ''), ui.nfc);
 
     const n0 = await page.evaluate(() => (window.__mockLog || []).length);
-    await page.click('lut-transfer-connect [data-role="ble"]');
+    await page.click('lut-transfer-connect [data-role="qr"]');
     await page.waitForFunction(() => {
       const g = document.querySelector('lut-transfer-gallery');
       return g && g.offsetParent !== null && g.querySelectorAll('.lut-photo-card').length === 3
         && g.querySelector('[data-role="reading"]')?.hidden === true;
     }, { timeout: 9000 });
-    const bleInfo = await page.evaluate((start) => {
+    const qrInfo = await page.evaluate((start) => {
       const log = (window.__mockLog || []).slice(start);
       const logs = (window.LutLog?.getLogs ? window.LutLog.getLogs() : []).map((x) => `${x.component}:${x.action}:${x.detail || ''}`);
       let link = {}; try { link = JSON.parse(localStorage.getItem('a7clut.cameraLink.v1') || '{}'); } catch (_) {}
       const rawSaved = localStorage.getItem('a7clut.cameraLink.v1') || '';
       return { log, logs, link, rawSaved };
     }, n0);
-    const bleWakes = bleInfo.log.filter((x) => x.kind === 'bleWake');
-    const joins = bleInfo.log.filter((x) => x.kind === 'joinWifi');
-    check('点蓝牙按钮先调用原生 BLE 唤醒，再用 Wi-Fi 直连热点', bleWakes.length === 1 && joins.length === 1 && joins[0].ssid === 'DIRECT-WAKE:ILCE-7C' && joins[0].pwdLen === 9, JSON.stringify({ ble: bleWakes.length, joins }));
-    check('蓝牙唤醒后自动读取 DLNA 相册（3 张）', bleInfo.link.ssid === 'DIRECT-WAKE:ILCE-7C' && bleInfo.link.format === 'BLE', JSON.stringify(bleInfo.link));
-    check('蓝牙唤醒过程写入组件日志（步骤 + 成功）', bleInfo.logs.some((x) => x.includes('ble:wake.log')) && bleInfo.logs.some((x) => x.includes('camera-link:ble.start')) && bleInfo.logs.some((x) => x.includes('camera-link:ble.ok')), bleInfo.logs.filter((x) => x.includes('ble')).slice(0, 4).join(' ; '));
-    check('蓝牙热点密码不写入 localStorage', !/wake12345|password/.test(bleInfo.rawSaved), bleInfo.rawSaved);
+    const sleeps = qrInfo.log.filter((x) => x.kind === 'bleWake');
+    const joins = qrInfo.log.filter((x) => x.kind === 'joinWifi');
+    check('扫码走 Wi-Fi 直连相机热点，不再调用蓝牙唤醒', sleeps.length === 0 && joins.length === 1 && joins[0].ssid === 'DIRECT-ABC123:ILCE-7C' && joins[0].pwdLen === 8, JSON.stringify({ ble: sleeps.length, joins }));
+    check('扫码直连后自动读取 DLNA 相册（3 张）', qrInfo.link.ssid === 'DIRECT-ABC123:ILCE-7C' && qrInfo.link.format === 'W01', JSON.stringify(qrInfo.link));
+    check('扫码直连过程写入组件日志（加入热点 + 成功）', qrInfo.logs.some((x) => x.includes('camera-link:wifi.joinStart')) && qrInfo.logs.some((x) => x.includes('camera-link:wifi.joinResult')) && qrInfo.logs.some((x) => x.includes('camera-link:wifi.confirmed')), qrInfo.logs.filter((x) => x.includes('wifi')).slice(0, 4).join(' ; '));
+    check('相机热点密码不写入 localStorage', !/pass1234|password/.test(qrInfo.rawSaved), qrInfo.rawSaved);
 
     const seg = await page.evaluate(() => {
       const g = document.querySelector('lut-transfer-gallery');
@@ -121,7 +121,7 @@ async function openConnect(page) {
     // 从相册返回：应回到传图首页（连接页历史项已被替换）
     await page.click('.lut-page[data-page="transfer"] [data-back]');
     await page.waitForSelector('[data-page="transfer"] .lut-tile-grid', { state: 'visible' });
-    check('蓝牙连接进入相册后，返回键回到传图首页', true, '');
+    check('扫码连接进入相册后，返回键回到传图首页', true, '');
     check('A 场景无 pageerror / console.error', errors.length === 0, errors.join(' | '));
     await context.close();
   }

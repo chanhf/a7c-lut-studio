@@ -2,8 +2,8 @@
 import {
   getTransferState, getTransferConfig, connectCamera, disconnectCamera, resetTransferSession,
 } from '../core/dlna.js';
-import { scanQrAndConnect, connectFromPayload, inspectNfcPayload, getLastCameraLink, bleWakeAndConnect } from '../core/camera_link.js';
-import { logInfo } from '../core/logger.js';
+import { scanQrAndConnect, connectFromPayload, inspectNfcPayload, getLastCameraLink } from '../core/camera_link.js';
+import { logInfo, logWarn } from '../core/logger.js';
 import { esc, toast } from './ui.js';
 import { showNativeToast, pullPendingNfc } from '../core/bridge.js';
 
@@ -37,11 +37,10 @@ export class LutTransferConnect extends HTMLElement {
         <div class="lut-link-box">
           <div class="lut-link-head">
             <b>快速连接</b>
-            <span class="lut-hint">扫码：相机屏幕显示 Wi-Fi 二维码时使用；蓝牙：相机开启蓝牙后由 App 唤醒热点并连接；NFC：把手机贴近相机 N 标记（App 未打开也会拉起）。</span>
+            <span class="lut-hint">扫码：相机屏幕显示 Wi-Fi 二维码时使用；NFC：把手机贴近相机 N 标记（App 未打开也会拉起）。连接相机热点时优先使用 5GHz 频段。</span>
           </div>
           <div class="lut-actions-row">
             <button type="button" class="lut-btn primary" data-role="qr">扫码连接相机</button>
-            <button type="button" class="lut-btn" data-role="ble">蓝牙唤醒并连接</button>
             <span class="lut-link-nfc" data-role="nfcHint">NFC：读取中…</span>
             <button type="button" class="lut-linkbtn" data-role="nfcFix">NFC 设置</button>
           </div>
@@ -67,7 +66,6 @@ export class LutTransferConnect extends HTMLElement {
       gallery: this.querySelector('[data-role="gallery"]'),
       disconnect: this.querySelector('[data-role="disconnect"]'),
       qr: this.querySelector('[data-role="qr"]'),
-      ble: this.querySelector('[data-role="ble"]'),
       nfcHint: this.querySelector('[data-role="nfcHint"]'),
       nfcFix: this.querySelector('[data-role="nfcFix"]'),
       linkStatus: this.querySelector('[data-role="linkStatus"]'),
@@ -77,7 +75,6 @@ export class LutTransferConnect extends HTMLElement {
     this._els.disconnect.addEventListener('click', () => this._disconnect());
     this._els.gallery.addEventListener('click', () => this._goGallery());
     this._els.qr.addEventListener('click', () => this._scanQr());
-    this._els.ble.addEventListener('click', () => this._bleConnect());
     if (this._els.nfcFix) this._els.nfcFix.addEventListener('click', () => {
       try {
         if (window.AndroidLut && typeof window.AndroidLut.openNfcSettings === 'function') window.AndroidLut.openNfcSettings();
@@ -95,14 +92,6 @@ export class LutTransferConnect extends HTMLElement {
       this._handleNfc(ev && ev.detail ? ev.detail : {});
     };
     document.addEventListener('a7clut:nfc-tag', this._onNfc);
-    this._onBleLog = (ev) => {
-      const d = (ev && ev.detail) || {};
-      if (d.message) {
-        logInfo('ble', 'wake.log', d.message);
-        if (this._linkBusy) this._setLinkStatus(d.message);
-      }
-    };
-    document.addEventListener('a7clut:ble-log', this._onBleLog);
     this._renderNfcHint();
     logInfo('transfer-connect', 'mounted', '');
     this._render();
@@ -117,7 +106,6 @@ export class LutTransferConnect extends HTMLElement {
   disconnectedCallback() {
     if (this._onTransfer) document.removeEventListener('a7clut:transfer', this._onTransfer);
     if (this._onNfc) document.removeEventListener('a7clut:nfc-tag', this._onNfc);
-    if (this._onBleLog) document.removeEventListener('a7clut:ble-log', this._onBleLog);
   }
 
   _renderNfcHint() {
@@ -204,14 +192,6 @@ export class LutTransferConnect extends HTMLElement {
     }), '扫码连接成功，正在打开相册');
   }
 
-  _bleConnect() {
-    this._ensureConnectHistory();
-    return this._runLink(({ onStatus }) => bleWakeAndConnect({
-      onStatus,
-      onDlnaStart: () => this._goGallery(true),
-    }), '蓝牙唤醒成功，正在打开相册');
-  }
-
   /** 让连接页先进入历史栈：这样连接成功后 replace 成相册，按返回键能回到传图首页而不是直接退出 App */
   _ensureConnectHistory() {
     this.dispatchEvent(new CustomEvent('a7clut:navigate', {
@@ -227,9 +207,11 @@ export class LutTransferConnect extends HTMLElement {
     const n = records.length;
     if (!parsed) {
       if (n === 0 && isFeliCa) {
-        logInfo('transfer-connect', 'nfc.bleTrigger', `tech=${techShort.join(',')}`);
-        showNativeToast('检测到相机 NFC，正在通过蓝牙唤醒热点…');
-        return this._bleConnect();
+        const err = '读到相机 NFC（FeliCa），但里面没有 Wi-Fi 连接信息；蓝牙唤醒已移除，请改用相机屏幕二维码或手动连接相机热点「DIRECT-xxxx:ILCE-7C」';
+        this._setLinkError(err);
+        showNativeToast('相机 NFC 没有 Wi-Fi 凭据，请扫码或手动连接热点');
+        logWarn('transfer-connect', 'nfc.noCredential', `tech=${techShort.join(',')}`);
+        return;
       }
       const types = records.map((r) => r.type).filter(Boolean).join(', ') || '无 NDEF';
       const techText = techShort.length ? `；技术=${techShort.join(',')}` : '';
@@ -292,8 +274,6 @@ export class LutTransferConnect extends HTMLElement {
     this._els.connect.textContent = busy ? (st.busyText || '正在连接相机…') : (st.connected ? '重新连接并刷新' : '连接并读取相册');
     this._els.qr.disabled = busy;
     this._els.qr.textContent = this._linkBusy ? (this._linkStatus || '处理中…') : (st.connecting ? '正在读取…' : '扫码连接相机');
-    this._els.ble.disabled = busy;
-    this._els.ble.textContent = this._linkBusy ? (this._linkStatus || '处理中…') : '蓝牙唤醒并连接';
     this._els.connect.hidden = st.connected && !busy && false;
     this._els.gallery.hidden = !st.connected;
     this._els.disconnect.hidden = !st.connected;

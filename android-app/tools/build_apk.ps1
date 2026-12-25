@@ -5,8 +5,8 @@ param(
     [string]$Sdk = 'D:\dev\android-sdk',
     [string]$BuildTools = '36.0.0',
     [string]$Platform = 'android-36',
-    [string]$VersionName = '0.2.9',
-    [int]$VersionCode = 11,
+    [string]$VersionName = '0.3.0',
+    [int]$VersionCode = 12,
     [string]$PythonExe = 'python'
 )
 
@@ -18,7 +18,7 @@ $assets = Join-Path $app 'assets'
 $raw4k = Join-Path $assets 'www\assets\monitor_4k.raw'
 if (-not (Test-Path -LiteralPath $raw4k)) {
     Write-Host '[0/7] 未找到 monitor_4k.raw，尝试从 GitHub Release 下载...'
-    & (Join-Path $PSScriptRoot 'fetch_assets.ps1') -Version 'v0.2.9'
+    & (Join-Path $PSScriptRoot 'fetch_assets.ps1') -Version "v$VersionName"
 }
 $manifest = Join-Path $app 'AndroidManifest.xml'
 $javaRoot = Join-Path $app 'java'
@@ -73,12 +73,11 @@ Write-Host "[2/7] aapt2 编译资源"
 & $aapt2 compile --dir $res -o (Join-Path $build 'res.zip')
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 compile 失败' }
 
-Write-Host "[3/7] aapt2 链接资源 + assets"
+Write-Host "[3/7] aapt2 链接资源（assets 稍后由 Python 以 level 9 压缩写入）"
 $baseApk = Join-Path $build 'base-unsigned.apk'
 & $aapt2 link -o $baseApk `
     -I $androidJar `
     --manifest $manifest `
-    -A $assets `
     --java $gen `
     --min-sdk-version 24 `
     --target-sdk-version 34 `
@@ -94,7 +93,7 @@ if ($LASTEXITCODE -ne 0) { throw 'javac 失败' }
 
 Write-Host "[5/7] d8 生成 classes.dex（含 ZXing core）"
 $classDir = Join-Path $classes 'com\chanhf\a7clut'
-& $d8 --lib $androidJar --min-api 24 --output $dex (Join-Path $classDir '*.class') $zxingJar
+& $d8 --release --lib $androidJar --min-api 24 --output $dex (Join-Path $classDir '*.class') $zxingJar
 if ($LASTEXITCODE -ne 0) { throw 'd8 失败' }
 $dexFile = Join-Path $dex 'classes.dex'
 
@@ -104,17 +103,18 @@ $alignedApk = Join-Path $build 'app-aligned.apk'
 $pyCode = @'
 import os, shutil, sys, zipfile
 base, assets_dir, dex_file, out = sys.argv[1:5]
-shutil.copyfile(base, out)
-with zipfile.ZipFile(out, 'a', zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile(base, 'r') as zin, zipfile.ZipFile(out, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    for item in zin.infolist():
+        z.writestr(item, zin.read(item.filename))
     names = set(z.namelist())
     if 'classes.dex' not in names:
-        z.write(dex_file, 'classes.dex')
+        z.write(dex_file, 'classes.dex', compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
     for root, _, files in os.walk(assets_dir):
         for f in files:
             full = os.path.join(root, f)
             arc = 'assets/' + os.path.relpath(full, assets_dir).replace(os.sep, '/')
             if arc not in names:
-                z.write(full, arc)
+                z.write(full, arc, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
 print('apk entries:', len(zipfile.ZipFile(out).namelist()))
 '@
 $pyFile = Join-Path $build 'pack_apk.py'

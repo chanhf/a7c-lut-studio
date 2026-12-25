@@ -4,7 +4,7 @@
 // ============================================================
 export const LutConfig = {
   appName: '索创',
-  version: '0.2.9',
+  version: '0.3.0',
   author: 'Evan',
 
   // 默认走 jsDelivr CDN（GitHub raw 在国内常被墙/超时）。

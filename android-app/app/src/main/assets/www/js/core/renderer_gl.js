@@ -2,6 +2,7 @@
 // 输入必须是 ZVCRAW01（int16 LE 线性 RGB，值 = linear * 16383），输出 8bit 画布。
 // 仅使用 WebGL2 核心能力（RGB16UI 纹理、R32F LUT、3D 网格纹理），不依赖扩展。
 import { preparePipeline, stockLook } from './renderer.js';
+import { decodeZvcRawSamples } from './monitor.js';
 
 const VERT = `#version 300 es
 in vec2 aPos;
@@ -151,9 +152,11 @@ export function parseZvcRaw(buffer) {
   const width = dv.getUint32(8, true);
   const height = dv.getUint32(12, true);
   const flags = dv.getUint32(16, true);
-  const expected = 20 + width * height * 3 * 2;
+  if (flags !== 0 && flags !== 1) throw new Error(`不支持的监看图格式 flags=${flags}`);
+  const count = width * height * 3;
+  const expected = 20 + count * 2;
   if (bytes.length < expected) throw new Error(`监看图数据不完整（${bytes.length}/${expected}）`);
-  return { width, height, flags, pixels: new Uint16Array(buffer, 20, width * height * 3) };
+  return { width, height, flags, pixels: decodeZvcRawSamples(buffer, flags, count) };
 }
 
 export class WebGLLinearRenderer {

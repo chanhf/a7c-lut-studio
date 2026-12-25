@@ -1,11 +1,11 @@
-# 从 GitHub Release 下载构建 APK 所需的 4K 监看源 monitor_4k.raw（49.7 MB）
+# 从 GitHub Release 下载构建 APK 所需的 4K 监看源 monitor_4k.raw（49.7 MB，flags=1 字节平面无损格式）
 # 该文件超过 GitHub Git 单次 API 限制，因此随 Release 发布，不放进仓库树。
-param([string]$Version = 'v0.2.9')
+param([string]$Version = 'v0.3.0')
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $dest = Join-Path $root 'app\src\main\assets\www\assets\monitor_4k.raw'
-$expected = 'c1edb078d417fe00ee1035d467d1752a7eff2e03d401d6225f8bdf6d9648b280'
+$expected = '84ba281be9357f61ff06ea3e7e1fc85c49abc8dec92135a0cee4595431c7c191'
 
 if (Test-Path -LiteralPath $dest) {
     $h = (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash.ToLower()

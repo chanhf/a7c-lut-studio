@@ -16,7 +16,9 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 import android.net.Uri;
+import android.net.wifi.ScanResult;
 import android.net.wifi.WifiConfiguration;
+import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.net.wifi.WifiNetworkSpecifier;
 import android.net.wifi.WifiNetworkSuggestion;
@@ -96,7 +98,6 @@ public class MainActivity extends Activity {
     private static final int REQ_CAMERA_PERM = 1002;
     private static final int REQ_QR = 1003;
     private static final int REQ_WIFI = 1004;
-    private static final int REQ_BLE_PERM = 1005;
     private static final int REQ_UI_ZIP = 1006;
     private static final int MAX_PICK_BYTES = 8 * 1024 * 1024;
     private static final int MAX_HTTP_BYTES = 4 * 1024 * 1024;
@@ -112,8 +113,6 @@ public class MainActivity extends Activity {
     private String pendingQrId = null;
     private String pendingWifiId = null;
     private String pendingWifiSsid = "";
-    private String pendingBleId = null;
-    private SonyBleWake bleWake = null;
     private ConnectivityManager.NetworkCallback wifiNetworkCallback = null;
     private Network cameraNetwork = null;
 
@@ -328,73 +327,7 @@ public class MainActivity extends Activity {
             boolean granted = grantResults != null && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
             if (granted) launchQrScanner();
             else if (pendingQrId != null) deliverQr(pendingQrId, false, "", "没有相机权限，无法扫码");
-            return;
         }
-        if (requestCode == REQ_BLE_PERM) {
-            String id = pendingBleId;
-            pendingBleId = null;
-            if (id == null) return;
-            boolean allGranted = grantResults != null && grantResults.length > 0;
-            if (grantResults != null) {
-                for (int r : grantResults) if (r != PackageManager.PERMISSION_GRANTED) allGranted = false;
-            }
-            if (!allGranted) {
-                deliverBle(id, false, "", "", "没有蓝牙权限：请在系统设置里允许「附近设备/蓝牙」权限后再试", -1);
-                return;
-            }
-            startBleWake(id);
-        }
-    }
-
-    private void deliverBle(String id, boolean ok, String ssid, String password, String message, int code) {
-        String js = "window.__lutNative&&window.__lutNative.onBleWake&&window.__lutNative.onBleWake("
-                + JSONObject.quote(id == null ? "" : id) + "," + (ok ? "true" : "false") + ","
-                + JSONObject.quote(ssid == null ? "" : ssid) + "," + JSONObject.quote(password == null ? "" : password) + ","
-                + JSONObject.quote(message == null ? "" : message) + "," + code + ")";
-        runOnUi(() -> evalJs(js));
-    }
-
-    private void evalBleLog(String id, String msg) {
-        evalJs("window.__lutNative&&window.__lutNative.onBleLog&&window.__lutNative.onBleLog("
-                + JSONObject.quote(id == null ? "" : id) + "," + JSONObject.quote(msg == null ? "" : msg) + ")");
-    }
-
-    private void requestBleAndWake(final String id) {
-        pendingBleId = id;
-        ArrayList<String> missing = new ArrayList<>();
-        if (Build.VERSION.SDK_INT >= 31) {
-            if (checkSelfPermission("android.permission.BLUETOOTH_SCAN") != PackageManager.PERMISSION_GRANTED) missing.add("android.permission.BLUETOOTH_SCAN");
-            if (checkSelfPermission("android.permission.BLUETOOTH_CONNECT") != PackageManager.PERMISSION_GRANTED) missing.add("android.permission.BLUETOOTH_CONNECT");
-        } else {
-            if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) missing.add(android.Manifest.permission.ACCESS_FINE_LOCATION);
-        }
-        if (!missing.isEmpty()) {
-            requestPermissions(missing.toArray(new String[0]), REQ_BLE_PERM);
-            return;
-        }
-        pendingBleId = null;
-        startBleWake(id);
-    }
-
-    private void startBleWake(final String id) {
-        if (bleWake != null) {
-            try { bleWake.cancel(); } catch (Throwable ignored) {}
-            bleWake = null;
-        }
-        logDebug("BLE 唤醒开始 id=" + id);
-        evalBleLog(id, "开始蓝牙唤醒流程…");
-        bleWake = new SonyBleWake(this, new SonyBleWake.Listener() {
-            @Override
-            public void onLog(String msg) {
-                logDebug("BLE: " + msg);
-                evalBleLog(id, msg);
-            }
-            @Override
-            public void onResult(boolean ok, String ssid, String password, String message, int code) {
-                deliverBle(id, ok, ssid, password, message, code);
-            }
-        });
-        bleWake.start();
     }
 
     /** 释放通过 WifiNetworkSpecifier 绑定的相机热点网络（不主动断开系统里手动连着的相机 Wi-Fi） */
@@ -411,9 +344,78 @@ public class MainActivity extends Activity {
         cameraNetwork = null;
     }
 
+    private static final int[] WIFI_5G_FREQS = {
+            5180, 5200, 5220, 5240, 5260, 5280, 5300, 5320,
+            5500, 5520, 5540, 5560, 5580, 5600, 5620, 5640,
+            5660, 5680, 5700, 5720, 5745, 5765, 5785, 5805,
+            5825, 5845, 5865, 5885
+    };
+
+    private static String bandLabel(int freqMhz) {
+        if (freqMhz >= 4900 && freqMhz < 5925) return "5GHz";
+        if (freqMhz >= 2400 && freqMhz < 2500) return "2.4GHz";
+        if (freqMhz >= 5925 && freqMhz < 7125) return "6GHz";
+        return "";
+    }
+
+    private int currentWifiFrequency(ConnectivityManager cm, Network network) {
+        try {
+            if (cm != null && network != null) {
+                NetworkCapabilities nc = cm.getNetworkCapabilities(network);
+                if (nc != null) {
+                    android.net.TransportInfo ti = nc.getTransportInfo();
+                    if (ti instanceof WifiInfo) {
+                        int f = ((WifiInfo) ti).getFrequency();
+                        if (f > 0) return f;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+        try {
+            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wm != null) {
+                WifiInfo wi = wm.getConnectionInfo();
+                if (wi != null) return wi.getFrequency();
+            }
+        } catch (Throwable ignored) {}
+        return 0;
+    }
+
+    /**
+     * 相机热点优先 5GHz：
+     * - Android 14+（API 34）：setPreferredChannelsFrequenciesMhz 优先 5GHz，相机只有 2.4GHz 时系统可自动回退；
+     * - Android 12-13（API 31-33）：setBand 严格匹配 5GHz，失败后由 requestCameraWifi 回退不限频段重试；
+     * - Android 11 及以下没有频段参数，交给系统自行选择。
+     * @return true 表示本次请求严格限定 5GHz，需要回退重试
+     */
+    private boolean applyPreferredBand(WifiNetworkSpecifier.Builder sb) {
+        if (sb == null) return false;
+        try {
+            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wm == null || !wm.is5GHzBandSupported()) {
+                logDebug("5GHz 优先：本机不支持 5GHz，使用系统默认频段");
+                return false;
+            }
+            if (Build.VERSION.SDK_INT >= 34) {
+                sb.setPreferredChannelsFrequenciesMhz(WIFI_5G_FREQS);
+                logDebug("5GHz 优先：已设置 5GHz 首选频率（API " + Build.VERSION.SDK_INT + "，不可用时自动回退）");
+                return false;
+            }
+            if (Build.VERSION.SDK_INT >= 31) {
+                sb.setBand(ScanResult.WIFI_BAND_5_GHZ);
+                logDebug("5GHz 优先：仅匹配 5GHz（API " + Build.VERSION.SDK_INT + "，不可用时回退重试）");
+                return true;
+            }
+            logDebug("5GHz 优先：Android " + Build.VERSION.SDK_INT + " 无频段参数，交给系统选择");
+        } catch (Throwable t) {
+            logDebug("5GHz 优先设置失败，使用默认频段：" + t.getMessage());
+        }
+        return false;
+    }
+
     /**
      * Android 10+ 用 WifiNetworkSpecifier 直接请求连接相机热点，并把返回的 Network 绑定给后续相机请求。
-     * 不依赖系统设置里「添加网络」确认框，适合蓝牙唤醒热点后的自动连接。
+     * 不依赖系统设置里「添加网络」确认框，扫码/NFC 解析出 Wi-Fi 后可直接连接。
      */
     private void joinWifiInternal(final String id, final String ssid, final String password) {
         final String s = ssid == null ? "" : ssid.trim();
@@ -423,12 +425,18 @@ public class MainActivity extends Activity {
             connectWifiInternal(id, s, pwd);
             return;
         }
+        requestCameraWifi(id, s, pwd, true);
+    }
+
+    private void requestCameraWifi(final String id, final String s, final String pwd, final boolean allowFallback) {
         releaseCameraWifi();
         try {
             final ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
             if (cm == null) { deliverWifi(id, false, "本机没有网络服务"); return; }
             WifiNetworkSpecifier.Builder sb = new WifiNetworkSpecifier.Builder().setSsid(s);
             if (pwd.length() > 0) sb.setWpa2Passphrase(pwd);
+            final boolean[] only5g = {false};
+            only5g[0] = applyPreferredBand(sb);
             NetworkRequest req = new NetworkRequest.Builder()
                     .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
                     .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -441,14 +449,22 @@ public class MainActivity extends Activity {
                     if (settled[0]) return;
                     settled[0] = true;
                     cameraNetwork = network;
-                    logDebug("相机热点网络已绑定：" + s);
-                    deliverWifi(id, true, "已连接相机热点「" + s + "」");
+                    int freq = currentWifiFrequency(cm, network);
+                    String band = bandLabel(freq);
+                    logDebug("相机热点网络已绑定：" + s + " freq=" + freq + "MHz" + (band.isEmpty() ? "" : " band=" + band));
+                    String suffix = band.isEmpty() ? "" : " · " + band;
+                    deliverWifi(id, true, "已连接相机热点「" + s + "」" + suffix);
                 }
                 @Override
                 public void onUnavailable() {
                     if (settled[0]) return;
                     settled[0] = true;
                     cameraNetwork = null;
+                    if (only5g[0] && allowFallback) {
+                        logDebug("5GHz 相机热点未匹配，回退任意频段重试：" + s);
+                        runOnUi(() -> requestCameraWifi(id, s, pwd, false));
+                        return;
+                    }
                     deliverWifi(id, false, "系统未能连接相机热点「" + s + "」（可能密码不对、热点未启动或你取消了授权提示）");
                 }
                 @Override
@@ -460,7 +476,8 @@ public class MainActivity extends Activity {
                 }
             };
             try {
-                cm.requestNetwork(req, wifiNetworkCallback, 40000);
+                // 严格 5GHz 的首次等待缩短到 15s，尽量不拖慢 2.4GHz 回退
+                cm.requestNetwork(req, wifiNetworkCallback, only5g[0] ? 15000 : 40000);
             } catch (Throwable t) {
                 wifiNetworkCallback = null;
                 deliverWifi(id, false, "请求连接相机热点失败：" + t.getMessage());
@@ -588,8 +605,6 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        try { if (bleWake != null) bleWake.cancel(); } catch (Throwable ignored) {}
-        bleWake = null;
         releaseCameraWifi();
         if (webView != null) {
             try {
@@ -840,19 +855,7 @@ public class MainActivity extends Activity {
             });
         }
 
-        /** 蓝牙唤醒相机热点（BLE 8000CC00 服务）：进度回调 onBleLog(id,msg)，结果回调 onBleWake(id,ok,ssid,password,msg,code) */
-        @JavascriptInterface
-        public void bleWake(final String id) {
-            runOnUi(() -> {
-                if (pendingBleId != null) {
-                    deliverBle(pendingBleId, false, "", "", "cancelled", -1);
-                    pendingBleId = null;
-                }
-                requestBleAndWake(id);
-            });
-        }
-
-        /** Android 10+ 用 WifiNetworkSpecifier 直接连接相机热点并绑定网络；旧版回退系统添加网络 */
+        /** Android 10+ 用 WifiNetworkSpecifier 直接连接相机热点并绑定网络（优先 5GHz）；旧版回退系统添加网络 */
         @JavascriptInterface
         public void joinWifi(final String id, final String ssid, final String password) {
             runOnUi(() -> {

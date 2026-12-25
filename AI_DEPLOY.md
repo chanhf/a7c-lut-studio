@@ -12,7 +12,7 @@
 4. **先校验哈希再交付**：复制完成后用 `Get-FileHash -Algorithm SHA256`（或 `sha256sum`）核对下文清单；不一致就停止并重下，不要继续。
 5. **遇到开机卡死立即回滚**：让用户关机、拔 SD 卡，在电脑上移走 `E:\mods\导图与LUT.mod` 后再开机；不要反复开关机试探。
 6. **覆盖安装 App**：官方 APK 包名 `com.chanhf.a7clut`、同签名可覆盖旧版；如用户自己构建的 APK 签名不同，需先卸载旧版（会丢失 App 本地设置）。
-7. **真机验证前不宣称成功**：仓库当前版本 v0.2.9 的「App 内导入 UI 修改包」只做了编译与 mock 回归，未真机验证；v0.2.8 的 NFC 连接结果也待真机反馈。部署完成报告里如实写「待用户真机确认」的项目。
+7. **真机验证前不宣称成功**：仓库当前版本 v0.3.0 的 5GHz 优先/2.4GHz 回退只做了构建与 mock/单测验证；v0.2.9 的「App 内导入 UI 修改包」与 v0.2.8 的 NFC 连接结果也待真机反馈。部署完成报告里如实写「待用户真机确认」的项目。
 8. **不要向用户索要与部署无关的隐私或账号凭据**；NFC/热点密码只在本地使用，不要写入日志或仓库。
 
 ---
@@ -24,7 +24,7 @@
 - Sony ILCE-7C（A7C），固件 **2.03**（相机菜单 → 设置 → 版本；不是 2.03 请停止，本模组只适配 2.03）
 - 相机 SD 卡 + 读卡器（电脑能看到相机 `E:\mods\` 与 SD 卡根目录）
 - Android 手机（Android 7.0 及以上），能装 APK（允许未知来源）
-- 可选：相机开启蓝牙/NFC 用于连接；电脑或手机浏览器用于验证 7790
+- 可选：相机开启 Wi‑Fi / NFC 用于连接（v0.3.0 已移除蓝牙唤醒，不需要开蓝牙）；电脑或手机浏览器用于验证 7790
 
 ### 仓库 / Release 文件与 SHA-256
 
@@ -34,11 +34,11 @@
 | `camera-module/SD卡/ZVC/INDEX.HTM` | 2,752 B | `8cdd2174e7af663fab0644e5f586e11b8666ae09059f19eda609bea3229ee9fa` |
 | `camera-module/SD卡/ZVC/APP.JS` | 18,788 B | `923f9e9d5d1ddaf278d92b2738fd769796294010298b17ab400da9b7ef2f73c4` |
 | `camera-module/SD卡/ZVC/STYLE.CSS` | 4,837 B | `42ede678f24fb091ca4a43e337adef32dc67b8d47b4016bdc915b62530149bf0` |
-| `A7C-LUT-Studio-v0.2.9.apk`（Release） | 34,622,835 B | `02691340ce0b98c8a086285bca6cfb7080167afa685a44e452828b321d3f41b7` |
-| `Suochuang-UI-editable-v0.2.9.zip`（Release，可选） | 879,891 B | `d2d37b076e357201be9337024a4567e88cfd3440ef0a0e627e5f12398ec03cc8` |
-| `monitor_4k.raw`（Release，仅从源码构建 APK 时需要） | 49,766,420 B | `c1edb078d417fe00ee1035d467d1752a7eff2e03d401d6225f8bdf6d9648b280` |
+| `A7C-LUT-Studio-v0.3.0.apk`（Release） | 27,438,451 B | `8547aa95640c2f0b28a6079eccc711dbfdf33b785cadf2a8831970112d9943fd` |
+| `Suochuang-UI-editable-v0.3.0.zip`（Release，可选） | 771,984 B | `360cbd2f0920062a153707109ff92de00a2fc00a8a7879bc700e4b1dae1b6166` |
+| `monitor_4k.raw`（Release，仅从源码构建 APK 时需要） | 49,766,420 B | `84ba281be9357f61ff06ea3e7e1fc85c49abc8dec92135a0cee4595431c7c191` |
 
-> 最省事：让用户下载 Release 里的 `A7C-LUT-Studio-v0.2.9-deploy.zip`，解压后已经有 `手机App/`、`相机模组/`、`AI_DEPLOY.md` 这几样。
+> 最省事：让用户下载 Release 里的 `A7C-LUT-Studio-v0.3.0-deploy.zip`，解压后已经有 `手机App/`、`相机模组/`、`AI_DEPLOY.md` 这几样。
 
 ---
 
@@ -87,25 +87,27 @@
 
 ### B1. 安装 APK
 
-1. 把 `A7C-LUT-Studio-v0.2.9.apk` 传到手机（或用户从 Release 下载）。
-2. 允许「未知来源安装」；官方 APK 包名 `com.chanhf.a7clut`，versionCode 11，v2/v3 签名，可直接覆盖安装旧版（保留设置）。
-3. 安装后打开，确认右上角版本号 `v0.2.9`、标题/副标题显示「索创 · 作者 Evan」。
+1. 把 `A7C-LUT-Studio-v0.3.0.apk` 传到手机（或用户从 Release 下载）。
+2. 允许「未知来源安装」；官方 APK 包名 `com.chanhf.a7clut`，versionCode 12，v2/v3 签名，可直接覆盖安装旧版（保留设置）。
+3. 安装后打开，确认右上角版本号 `v0.3.0`、标题/副标题显示「索创 · 作者 Evan」；连接页不再有蓝牙按钮。
 
 ### B2. 连接相机
 
-1. 先按相机菜单进入「发送到智能手机」→「在智能手机上选择」，让相机热点/DLNA 服务就绪。
+1. 先按相机菜单进入「发送到智能手机」→「在智能手机上选择」，让相机热点/DLNA 服务就绪；如相机有 Wi‑Fi 频带选项，选择 **5GHz**（App 会优先 5GHz；相机只开 2.4GHz 也能连，但会走 2.4GHz）。
 2. 手机连接相机热点，任选其一：
-   - **NFC**：App 在前台/后台时，把手机 N 标记贴到相机 N 标记；App 解析 `application/x-sony-pmm` → `WifiNetworkSpecifier` 直连热点 → 自动读相册。若冷启动被 Imaging Edge Mobile 抢走，先停用 IEM 或系统设置 → 默认应用 → 打开链接里清除 IEM 默认，再贴标签。
+   - **NFC**：App 在前台/后台时，把手机 N 标记贴到相机 N 标记；App 解析 `application/x-sony-pmm` → `WifiNetworkSpecifier` 优先 5GHz 直连热点 → 自动读相册。若冷启动被 Imaging Edge Mobile 抢走，先停用 IEM 或系统设置 → 默认应用 → 打开链接里清除 IEM 默认，再贴标签。
    - **扫码**：App 传图页「连接相机」→「扫码连接相机」扫相机屏幕二维码。
    - **手动**：手机系统 Wi‑Fi 连上相机热点后，在 App 里点「连接相机」。
+   - 蓝牙唤醒已在 v0.3.0 移除（A7C 的 BLE 路径本来就无法打开热点），连接页没有蓝牙入口；读到无 Wi‑Fi 凭据的 FeliCa 标签只会提示改用二维码或手动连接。
 3. 连上后验证：
    - 传图 → 相机相册出现缩略图（默认最新日期在前）、可下载单张 JPG/RAW、可多选下载。
    - LUT 管理 → 相机 LUT 列表能读到 7790 包、可上传/删除（删除有确认）。
-   - 设置页调试日志可复制；NFC 连接检查日志里 `wifi.joinResult ok`、`dlna.connect.start`。
+   - 设置页调试日志可复制；连接日志应有 `wifi.joinResult ok`、`freq=…MHz band=5GHz`（或 `band=2.4GHz`，表示相机/手机当前只能走 2.4GHz）、`dlna.connect.start`。
+   - Android 版本差异：Android 14+ 优先 5GHz、无 5GHz 时系统自动回退；Android 12–13 先严格请求 5GHz，约 15 秒不可用后自动回退不限频段（可能再次弹系统授权）；Android 11 及以下无频段参数，由系统选择热点。
 
 ### B3. 可选：验证「免安卓环境改界面」
 
-1. 电脑解压 `Suochuang-UI-editable-v0.2.9.zip`，改 `index.html` / `css/` / `js/` 等；运行 `预览界面.ps1` 可在 `http://127.0.0.1:8765/index.html` 预览（浏览器无原生桥，只预览界面与本地功能）。
+1. 电脑解压 `Suochuang-UI-editable-v0.3.0.zip`，改 `index.html` / `css/` / `js/` 等；运行 `预览界面.ps1` 可在 `http://127.0.0.1:8765/index.html` 预览（浏览器无原生桥，只预览界面与本地功能）。
 2. 运行 `打包UI修改包.ps1` 生成 `ui-mod.zip`（确保 `index.html` 在 zip 根目录），发到手机。
 3. App → 设置 →「界面修改包（免安卓环境）」→「导入 UI 修改包 (.zip)」→ 选 zip → 自动重载生效；点「清除界面覆盖」二次确认可恢复 APK 内置界面。
 4. 此功能编译与 mock 回归已通过（`ui_v029_check.cjs` 8/8），**真机导入体验待用户确认**；导入限制：`html/css/js/json/图片/bin/raw/字体/txt`，解压后 ≤32 MB、单文件 ≤8 MB、≤600 个文件。
@@ -122,10 +124,12 @@
 | 相机开机 | 正常进入，模块「导图与LUT」启用，无卡死 | 待真机确认 |
 | 7790 管理页 | 免口令自动连接、列出包、上传/删除带确认 | 待真机确认 |
 | DLNA RAW | 相机相册可读，JPG/RAW 可下载 | 待真机确认 |
-| App 安装 | 显示「索创」v0.2.9，作者 Evan | 待真机确认 |
-| NFC/扫码/手动连接 | 热点连接成功，日志 `wifi.joinResult ok` | 待真机确认（v0.2.8 修复权限后待反馈） |
+| App 安装 | 显示「索创」v0.3.0，作者 Evan，versionCode 12 | 待真机确认 |
+| NFC/扫码/手动连接 | 热点连接成功，日志 `wifi.joinResult ok`、`dlna.connect.start`、`freq=… band=…` | 待真机确认（5GHz 优先为 v0.3.0 新增） |
+| 5GHz 优先/回退 | 相机 5GHz 热点时日志 `band=5GHz`；仅 2.4GHz 时能回退连上（Android 14+ 自动、12–13 约 15 秒后回退） | 待真机确认 |
+| 界面精简 | 连接页无蓝牙按钮；系统应用权限里无蓝牙/精确定位 | 待真机确认 |
 | UI 修改包导入 | zip 导入后自动重载，清除后恢复内置界面 | 待真机确认（v0.2.9 新增） |
-| 已知不支持 | A7C 蓝牙 `CC02` 唤醒未打通，不要按可用功能验收 | 已知限制 |
+| 已知限制 | 蓝牙唤醒已在 v0.3.0 移除（A7C 本来无法用）；请按 NFC/扫码/手动 + 5GHz 优先验收 | 已知限制 |
 
 ---
 
@@ -146,8 +150,9 @@
 | 网页提示口令/不列包 | 默认免口令：删除 `ZVC/CONFIG.TXT` 或写无效内容，重启模块；确认 `ZVC` 三个网页文件全大写 |
 | 删除包失败或列表为空 | 看 `info.diag` 的 `mounts/drv/probes/first_rc/rm_rc/rm_ex/rm_path`；测试包改用 8.3 大写名（如 `TEST1.BIN`）；卸载/删除冲突的旧模块 |
 | NFC 贴标签拉起 IEM | 停用 Imaging Edge Mobile，或系统设置 → 默认应用 → 打开链接清除默认，再贴标签 |
-| NFC 日志提示权限/连不上 | v0.2.8 已补 `CHANGE_NETWORK_STATE`；仍失败让用户复制设置页调试日志核对 `wifi.joinResult`、`wifi.confirmed`、`dlna.connect.start` |
-| 蓝牙唤醒失败 | A7C 的 `CC02` 5 组命令均返回 `0x90`，当前不支持；改用 NFC/扫码/手动连热点，不要把它当故障反复重试 |
+| NFC 日志提示权限/连不上 | 已声明 `CHANGE_NETWORK_STATE`；仍失败让用户复制设置页调试日志核对 `wifi.joinResult`、`wifi.confirmed`、`dlna.connect.start`、`band=` |
+| 只连上 2.4GHz 或无法连 5GHz | 检查相机菜单 Wi‑Fi 频带是否为 5GHz、手机是否支持 5GHz；Android 12–13 严格 5GHz 约 15 秒后自动回退；Android 14+ 由系统优先 5GHz 并自动回退；Android 11 及以下无频段选择。能把 2.4GHz 连上并读到相册即功能可用 |
+| 蓝牙唤醒 | v0.3.0 已移除蓝牙唤醒、按钮与蓝牙/精确定位权限（A7C 的 BLE 路径本来就被相机拒绝）；改用 NFC/扫码/手动连热点。如确需旧蓝牙实验功能只能回退 v0.2.9 |
 | App 提示签名冲突 | 先卸载旧版再安装（会清 App 本地设置）；正式升级请用同签名 APK |
 | 导入 UI 修改包失败 | 确认 zip 根目录直接有 `index.html`（没有外层多余文件夹）、只包含界面文件、解压后 ≤32 MB；失败后旧界面保持不变，可看设置页日志 |
 
