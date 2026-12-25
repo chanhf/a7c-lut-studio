@@ -40,7 +40,7 @@
 
 ## 快速开始
 
-1. **相机端**：移除旧的 `E:\mods\文件共享.mod` → 把 `camera-module/release/导图与LUT.mod` 放到相机 `E:\mods\` → 把 `camera-module/SD卡/ZVC/` 下的 `INDEX.HTM`、`APP.JS`、`STYLE.CSS` 放到 SD 卡根目录 `ZVC` 文件夹 → 插卡开机，确认「导图与LUT」启用。
+1. **相机端**： 把 `camera-module/release/导图与LUT.mod` 放到SD卡:\mods\` → 把 `camera-module/SD卡/ZVC/` 下的 `INDEX.HTM`、`APP.JS`、`STYLE.CSS` 放到 SD 卡根目录 `ZVC` 文件夹 → 插卡开机，确认「导图与LUT」启用。
 2. **手机端**：安装 `A7C-LUT-Studio-v0.2.9.apk` → 连接相机热点（NFC / 扫码 / 系统 Wi‑Fi）→ 打开「索创」→ 传图首页「连接相机」或「相机相册」。
 3. **验证 LUT 网页**：浏览器打开 `http://192.168.122.1:7790/`（以实际相机网关为准），应自动连上并列出 `ZVC` 里的 `.bin` 包。
 4. 完整流程、验收项、回滚与常见问题见 **[AI_DEPLOY.md](AI_DEPLOY.md)**。
