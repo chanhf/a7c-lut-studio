@@ -42,7 +42,7 @@
 
 ## 快速开始
 
-1. **相机端**：移除旧的 `E:\mods\文件共享.mod` → 把 `camera-module/release/导图与LUT.mod` 放到相机 `E:\mods\` → 把 `camera-module/SD卡/ZVC/` 下的 `INDEX.HTM`、`APP.JS`、`STYLE.CSS` 放到 SD 卡根目录 `ZVC` 文件夹 → 插卡开机，确认「导图与LUT」启用。
+1. **相机端**：把 `camera-module/release/导图与LUT.mod` 放到相机 `E:\mods\` → 把 `camera-module/SD卡/ZVC/` 下的 `INDEX.HTM`、`APP.JS`、`STYLE.CSS` 放到 SD 卡根目录 `ZVC` 文件夹 → 插卡开机，确认「导图与LUT」启用。
 2. **手机端**：安装 `A7C-LUT-Studio-v0.3.0.apk` → 相机菜单把「发送到智能手机」打开并选择 5GHz 频段（如相机支持）→ 连接相机热点（NFC / 扫码 / 系统 Wi‑Fi）→ 打开「索创」→ 传图首页「连接相机」或「相机相册」。
 3. **验证 LUT 网页**：浏览器打开 `http://192.168.122.1:7790/`（以实际相机网关为准），应自动连上并列出 `ZVC` 里的 `.bin` 包。
 4. 完整流程、验收项、回滚与常见问题见 **[AI_DEPLOY.md](AI_DEPLOY.md)**。
@@ -103,7 +103,6 @@ a7c-lut-studio/
 
 - **edwardvon**：`a7c_custom_lut`（GPL-3.0，LUTMGR 7790 网页管理与 LUT 管线/渲染链、DLNA RAW 两处补丁语义）与 `a7c_lut_studio`（渲染/打包格式参考）
 - **kalicyh**：`ImagingEdge-Next`（MIT，DLNA 协议流程与扫码解析参考）
-- **Zephyr73**：`SonyCompanion`（GPL-3.0，Sony BLE `8000CC00` 协议文档与流程参考；v0.2.x 蓝牙唤醒曾据此实现，v0.3.0 已移除）
 - **nolan2628**：`ZVE10-Plugin`（GPL-3.0，参考）
 - **chanhf**：`zvc-lut-library`（在线滤镜库）
 - **HYPOXIC**：《Sony Camera BLE Control Protocol》技术文章
