@@ -1,4 +1,4 @@
-// <lut-preview> 监看预览：内置 ARW 预解码 camera-linear 监看图 + 强度条 + 原图对比 + 更换监看图
+// <lut-preview> 滤镜预览：内置 ARW 预解码 camera-linear 预览图 + 强度条 + 原图对比 + 更换预览图
 import { LutConfig } from '../config.js';
 import { store } from '../core/store.js';
 import { renderLookPixels, renderLinearPixels, renderLinearAsStock } from '../core/renderer.js';
@@ -37,12 +37,18 @@ export class LutPreview extends HTMLElement {
     this._ctx2d = null;
     this._sending = false;
     this._sendConfirmData = null;
+    this._zoomOpen = false;
+    this._zoomMagnified = false;
+    this._debounceStart = 0;
+    this._forceNextRender = false;
+    this._glLost = false;
+    this._strengthLogPending = false;
 
     this.innerHTML = `
       <section class="lut-card lut-preview-card">
         <header class="lut-card-head">
           <div>
-            <h2 class="lut-card-title">监看预览</h2>
+            <h2 class="lut-card-title">滤镜预览</h2>
             <p class="lut-card-sub" data-role="meta">准备中…</p>
           </div>
           <div class="lut-head-actions">
@@ -63,7 +69,10 @@ export class LutPreview extends HTMLElement {
         <div class="lut-stage" data-role="stage">
           <canvas data-role="canvas" width="480" height="321"></canvas>
           <span class="lut-stage-tag" data-role="stageTag" hidden></span>
-          <div class="lut-stage-msg" data-role="msg">加载监看图…</div>
+          <span class="lut-zoom-hint" data-role="zoomHint" hidden>点击图片放大</span>
+          <button type="button" class="lut-zoom-close" data-role="zoomClose" aria-label="退出放大">✕</button>
+          <span class="lut-zoom-tip" data-role="zoomTip">点击图片切换 2× 放大</span>
+          <div class="lut-stage-msg" data-role="msg">加载预览图…</div>
         </div>
 
         <div class="lut-preview-bar">
@@ -87,7 +96,7 @@ export class LutPreview extends HTMLElement {
           <p class="lut-source" data-role="source"></p>
           <div class="lut-row lut-row-wrap">
             <button type="button" class="lut-btn small" data-role="resetStrength">强度 100%</button>
-            <button type="button" class="lut-btn small" data-role="replaceMonitor">更换监看图</button>
+            <button type="button" class="lut-btn small" data-role="replaceMonitor">更换预览图</button>
             <button type="button" class="lut-btn small ghost" data-role="resetMonitor" hidden>恢复默认</button>
           </div>
         </div>
@@ -106,6 +115,9 @@ export class LutPreview extends HTMLElement {
       stage: this.querySelector('[data-role="stage"]'),
       canvas: this.querySelector('[data-role="canvas"]'),
       stageTag: this.querySelector('[data-role="stageTag"]'),
+      zoomHint: this.querySelector('[data-role="zoomHint"]'),
+      zoomClose: this.querySelector('[data-role="zoomClose"]'),
+      zoomTip: this.querySelector('[data-role="zoomTip"]'),
       msg: this.querySelector('[data-role="msg"]'),
       pack: this.querySelector('[data-role="pack"]'),
       look: this.querySelector('[data-role="look"]'),
@@ -127,18 +139,15 @@ export class LutPreview extends HTMLElement {
       if (packId) store.selectLook(packId, Number(this._els.look.value) || 1);
     });
     this._els.strength.addEventListener('input', () => {
-      const v = Math.max(0, Math.min(100, Number(this._els.strength.value) || 0)) / 100;
-      this._paintStrength(v);
-      store.update({ strength: v }, { silent: true });
-      this._scheduleRender();
+      this._onStrengthFromSlider(false);
     });
     this._els.strength.addEventListener('change', () => {
-      logInfo('preview', '调整强度', `${Math.round(store.strength * 100)}%`);
-      store.update({ strength: store.strength });
+      this._onStrengthFromSlider(true);
     });
     this._els.resetStrength.addEventListener('click', () => {
       logInfo('preview', '强度恢复 100%');
-      store.update({ strength: 1 });
+      this._forceNextRender = true;
+      store.update({ strength: 1, compare: false });
     });
     this._els.compare.addEventListener('click', () => {
       logInfo('preview', '切换原图对比', store.compare ? '关闭对比' : '开启对比');
@@ -160,13 +169,39 @@ export class LutPreview extends HTMLElement {
       this._paintSendNotice('info', '已取消覆盖上传');
     });
     this._els.replaceMonitor.addEventListener('click', () => {
-      logInfo('preview', '点击更换监看图');
+      logInfo('preview', '点击更换预览图');
       this._replaceMonitor();
     });
     this._els.resetMonitor.addEventListener('click', () => {
-      logInfo('preview', '点击恢复默认监看图');
+      logInfo('preview', '点击恢复默认预览图');
       this._resetMonitor();
     });
+    this._els.stage.addEventListener('click', (e) => {
+      if (this._zoomOpen) {
+        if (e.target.closest('[data-role="zoomClose"]')) {
+          this._closeZoom();
+          return;
+        }
+        if (e.target === this._els.canvas || e.target === this._els.stage) this._toggleZoomMagnify();
+        return;
+      }
+      if (!this._hasDrawn || !this._width || !this._height) return;
+      this._openZoom();
+    });
+    this._onZoomKey = (e) => {
+      if (this._zoomOpen && e.key === 'Escape') {
+        e.preventDefault();
+        this._closeZoom();
+      }
+    };
+    document.addEventListener('keydown', this._onZoomKey);
+    this._onNavCloseZoom = () => this._closeZoom();
+    document.addEventListener('a7clut:navigation', this._onNavCloseZoom);
+    this._onSubpageShown = (ev) => {
+      this._closeZoom();
+      if (ev && ev.detail && ev.detail.sub === 'preview') this._refreshVisiblePreview();
+    };
+    document.addEventListener('a7clut:subpage-shown', this._onSubpageShown);
 
     this._unsub = store.subscribe((_s, detail) => this._onStore(detail));
     this._syncControls(true);
@@ -177,6 +212,48 @@ export class LutPreview extends HTMLElement {
   disconnectedCallback() {
     if (this._unsub) this._unsub();
     if (this._renderTimer) clearTimeout(this._renderTimer);
+    this._renderTimer = null;
+    this._debounceStart = 0;
+    if (this._onZoomKey) document.removeEventListener('keydown', this._onZoomKey);
+    if (this._onNavCloseZoom) document.removeEventListener('a7clut:navigation', this._onNavCloseZoom);
+    if (this._onSubpageShown) document.removeEventListener('a7clut:subpage-shown', this._onSubpageShown);
+    this._closeZoom();
+  }
+
+  _openZoom() {
+    if (!this._els.stage) return;
+    this._zoomOpen = true;
+    this._zoomMagnified = false;
+    this._els.stage.classList.add('is-zoom-open');
+    this._els.stage.classList.remove('is-magnified');
+    this._els.stage.setAttribute('role', 'dialog');
+    this._els.stage.setAttribute('aria-label', '滤镜预览放大');
+    if (this._els.zoomTip) this._els.zoomTip.textContent = '点击图片切换 2× 放大';
+    document.body.classList.add('lut-zoom-lock');
+    logInfo('preview', '打开预览放大', `${this._width}×${this._height}`);
+    try { this._els.zoomClose.focus({ preventScroll: true }); } catch (_) {}
+  }
+
+  _toggleZoomMagnify() {
+    if (!this._zoomOpen) return;
+    this._zoomMagnified = !this._zoomMagnified;
+    this._els.stage.classList.toggle('is-magnified', this._zoomMagnified);
+    if (this._els.zoomTip) {
+      this._els.zoomTip.textContent = this._zoomMagnified ? '点击图片恢复适应屏幕' : '点击图片切换 2× 放大';
+    }
+    try { this._els.stage.scrollTop = 0; this._els.stage.scrollLeft = 0; } catch (_) {}
+    logInfo('preview', '切换预览放大倍率', this._zoomMagnified ? '2×' : '适应屏幕');
+  }
+
+  _closeZoom() {
+    if (!this._zoomOpen) return;
+    this._zoomOpen = false;
+    this._zoomMagnified = false;
+    this._els.stage.classList.remove('is-zoom-open', 'is-magnified');
+    this._els.stage.removeAttribute('role');
+    this._els.stage.removeAttribute('aria-label');
+    document.body.classList.remove('lut-zoom-lock');
+    logInfo('preview', '退出预览放大');
   }
 
   _findLook() {
@@ -233,6 +310,50 @@ export class LutPreview extends HTMLElement {
     if (this._els.strengthOut) this._els.strengthOut.textContent = `${pct}%`;
   }
 
+  _onStrengthFromSlider(commit) {
+    const el = this._els.strength;
+    if (!el) return;
+    const v = Math.max(0, Math.min(100, Number(el.value) || 0)) / 100;
+    this._paintStrength(v);
+    const patch = { strength: v };
+    const leftCompare = !!store.compare;
+    if (leftCompare) patch.compare = false;
+    this._forceNextRender = true;
+    store.update(patch, { silent: !commit });
+    if (commit) {
+      this._strengthLogPending = true;
+      logInfo('preview', '调整强度', `${Math.round(store.strength * 100)}%${leftCompare ? ' · 已自动关闭原图对比' : ''}`);
+    }
+  }
+
+  _refreshVisiblePreview() {
+    if (this._glLost || (this._gl && this._gl.gl && this._gl.gl.isContextLost())) {
+      this._glLost = false;
+      logInfo('preview', '预览页重新可见，WebGL 上下文已丢失，重新加载预览图');
+      this._loadMonitor();
+      return;
+    }
+    if (this._hasDrawn) {
+      this._forceNextRender = true;
+      this._renderNow(false);
+    }
+  }
+
+  _bindCanvasEvents() {
+    const cv = this._els.canvas;
+    if (!cv) return;
+    cv.addEventListener('webglcontextlost', (ev) => {
+      ev.preventDefault();
+      this._glLost = true;
+      logWarn('preview', 'WebGL 上下文丢失，等待恢复');
+    });
+    cv.addEventListener('webglcontextrestored', () => {
+      this._glLost = false;
+      logInfo('preview', 'WebGL 上下文恢复，重新加载预览图');
+      if (this.isConnected) this._loadMonitor();
+    });
+  }
+
   _updateMeta() {
     const { pack, look } = this._findLook();
     let text = '';
@@ -263,6 +384,7 @@ export class LutPreview extends HTMLElement {
     const rebuild = keys.some((k) => ['packs', 'selectedPackId', 'selectedLookSlot'].includes(k));
     const strengthChanged = keys.includes('strength');
     const compareChanged = keys.includes('compare');
+    if (strengthChanged) this._forceNextRender = true;
     this._syncControls(rebuild);
     if (compareChanged) {
       this._renderNow(false);
@@ -281,12 +403,21 @@ export class LutPreview extends HTMLElement {
   }
 
   _scheduleRender() {
+    // WebGL 渲染很便宜：直接交给 _renderNow 里的 rAF/_renderSeq 合并，拖动强度条时立即出画面。
+    if (this._mode === 'linear_gl') {
+      this._renderNow(false);
+      return;
+    }
+    const now = (performance && performance.now) ? performance.now() : Date.now();
     if (this._renderTimer) clearTimeout(this._renderTimer);
-    const delay = this._mode === 'linear_gl'
-      ? LutConfig.preview.glDebounceMs
-      : LutConfig.preview.renderDebounceMs;
+    else this._debounceStart = now;
+    const delay = Math.max(0, Math.min(
+      LutConfig.preview.renderDebounceMs,
+      (this._debounceStart || now) + 240 - now,
+    ));
     this._renderTimer = setTimeout(() => {
       this._renderTimer = null;
+      this._debounceStart = 0;
       this._renderNow(false);
     }, delay);
   }
@@ -317,32 +448,46 @@ export class LutPreview extends HTMLElement {
     ctx.putImageData(this._imageData, 0, 0);
     this._hasDrawn = true;
     this._hideMsg();
+    if (this._els.zoomHint) this._els.zoomHint.hidden = false;
   }
 
   _drawGl(compare, look, strength, key, t0) {
     const useCompare = compare || !look;
-    this._gl.render(useCompare ? null : look, strength, {
+    const ok = this._gl.render(useCompare ? null : look, strength, {
       grid: LutConfig.preview.enableGrid,
       compare: useCompare,
     });
+    if (!ok) throw new Error('WebGL 预览画布不可用');
     this._gl.gl.finish();
     this._lastMs = Math.max(0, Math.round(((performance && performance.now) ? performance.now() : Date.now()) - t0));
     this._lastKey = key;
     this._hasDrawn = true;
     this._hideMsg();
+    if (this._els.zoomHint) this._els.zoomHint.hidden = false;
     this._updateMeta();
     if (look && !useCompare) {
-      logDebug('preview', '4K 渲染完成', `${look.code || look.name || look.slot} · 强度 ${Math.round(strength * 100)}% · ${this._lastMs} ms`);
+      logDebug('preview', '2K 渲染完成', `${look.code || look.name || look.slot} · 强度 ${Math.round(strength * 100)}% · ${this._lastMs} ms`);
+    }
+    if (this._strengthLogPending) {
+      this._strengthLogPending = false;
+      logInfo('preview', '强度已应用', `${look ? (look.code || look.name || look.slot) : '原图'} · ${Math.round(strength * 100)}% · ${this._lastMs} ms · ${this._lastKey}`);
     }
   }
 
   _renderNow(force) {
     if (!this._width || !this._height) return;
     if (!this._gl && !this._linear && !this._srcRgba) return;
+    if (this._glLost || (this._gl && this._gl.gl && this._gl.gl.isContextLost())) {
+      this._glLost = true;
+      logWarn('preview', 'WebGL 上下文不可用，跳过本次渲染');
+      return;
+    }
 
     const { pack, look } = this._findLook();
     const strength = store.strength;
     const compare = !!store.compare;
+    const useForce = !!force || this._forceNextRender;
+    this._forceNextRender = false;
     this._updateMeta();
 
     const useGL = this._mode === 'linear_gl' && !!this._gl;
@@ -357,17 +502,17 @@ export class LutPreview extends HTMLElement {
     const key = [
       this._mode, this._width, this._height,
       pack ? pack.id : '-', look ? look.slot : '-', strength.toFixed(3),
-      look && look.hasGrid ? 'g' : 'n', this._sourceRevision || 0,
+      look && look.hasGrid ? 'g' : 'n', compare ? 'c' : 'v', this._sourceRevision || 0,
     ].join('|');
 
-    if (!force && key === this._lastKey && this._hasDrawn) {
+    if (!useForce && key === this._lastKey && this._hasDrawn) {
       if (!useGL && this._lastRgba) this._draw(this._lastRgba);
       return;
     }
 
     if (useGL) {
       const token = ++this._renderSeq;
-      if (!this._hasDrawn) this._showMsg('4K 渲染中…');
+      if (!this._hasDrawn) this._showMsg('2K 渲染中…');
       requestAnimationFrame(() => {
         if (token !== this._renderSeq) return;
         if (!this._gl || this._mode !== 'linear_gl') return;
@@ -376,8 +521,8 @@ export class LutPreview extends HTMLElement {
           this._drawGl(compare, look, strength, key, t0);
         } catch (e) {
           console.error(e);
-          this._showMsg(`4K 渲染失败：${errText(e)}`);
-          logError('preview', '4K 渲染失败', { look: look && (look.code || look.slot), error: errText(e) });
+          this._showMsg(`2K 渲染失败：${errText(e)}`);
+          logError('preview', '2K 渲染失败', { look: look && (look.code || look.slot), error: errText(e) });
           toast(`渲染失败：${errText(e)}`, 'bad');
         }
       });
@@ -413,6 +558,10 @@ export class LutPreview extends HTMLElement {
         this._draw(rgba);
         this._updateMeta();
         logDebug('preview', '渲染完成', `${look.code || look.name || look.slot} · 强度 ${Math.round(strength * 100)}% · ${this._lastMs} ms`);
+        if (this._strengthLogPending) {
+          this._strengthLogPending = false;
+          logInfo('preview', '强度已应用', `${look ? (look.code || look.name || look.slot) : '原图'} · ${Math.round(strength * 100)}% · ${this._lastMs} ms · ${this._lastKey}`);
+        }
       } catch (e) {
         console.error(e);
         this._showMsg(`渲染失败：${errText(e)}`);
@@ -500,7 +649,7 @@ export class LutPreview extends HTMLElement {
     const img = await loadImageFromSrc(src);
     const sw = img.naturalWidth || img.width;
     const sh = img.naturalHeight || img.height;
-    if (!sw || !sh) throw new Error('监看图尺寸无效');
+    if (!sw || !sh) throw new Error('预览图尺寸无效');
     const scale = Math.min(LutConfig.preview.maxWidth / sw, LutConfig.preview.maxHeight / sh, 1);
     const w = Math.max(1, Math.round(sw * scale));
     const h = Math.max(1, Math.round(sh * scale));
@@ -520,20 +669,22 @@ export class LutPreview extends HTMLElement {
   }
 
   async _loadMonitor() {
+    this._closeZoom();
     this._hasDrawn = false;
     this._lastKey = '';
     this._lastRgba = null;
     this._lastMs = 0;
     this._sourceRevision = (this._sourceRevision || 0) + 1;
-    this._showMsg('加载监看图…');
+    this._showMsg('加载预览图…');
     this._custom = getCustomMonitor();
     this._freshCanvas();
-    logDebug('preview', '加载监看图', this._custom ? `自定义：${this._custom.name}` : '内置 camera-linear（4K WebGL）');
+    this._bindCanvasEvents();
+    logDebug('preview', '加载预览图', this._custom ? `自定义：${this._custom.name}` : '内置 camera-linear（2K WebGL）');
     this._syncControls(false);
     try {
       if (this._custom) {
         await this._loadSrgbFromSrc(this._custom.dataUrl);
-        this._sourceLabel = `自定义监看图：${this._custom.name}`;
+        this._sourceLabel = `自定义预览图：${this._custom.name}`;
       } else {
         let glReady = false;
         if (LutConfig.preview.renderer !== 'cpu') {
@@ -548,12 +699,12 @@ export class LutPreview extends HTMLElement {
             this._srcRgba = null;
             this._stockRgba = null;
             this._mode = 'linear_gl';
-            this._sourceLabel = `内置监看图：ARW 预解码 camera-linear ${dim.width}×${dim.height}（4K · WebGL）`;
+            this._sourceLabel = `内置预览图：ARW 预解码 camera-linear ${dim.width}×${dim.height}（2K · WebGL）`;
             glReady = true;
             this._freshTimer = null;
-            logInfo('preview', '4K WebGL 监看图就绪', `${dim.width}×${dim.height} · maxTex=${gl.maxTex}`);
+            logInfo('preview', '2K WebGL 预览图就绪', `${dim.width}×${dim.height} · maxTex=${gl.maxTex}`);
           } catch (e) {
-            logWarn('preview', '4K WebGL 初始化失败，回退 CPU 轻量监看图', errText(e));
+            logWarn('preview', '2K WebGL 初始化失败，回退 CPU 轻量预览图', errText(e));
             if (this._gl) {
               try { this._gl.dispose(); } catch (_) {}
               this._gl = null;
@@ -570,11 +721,11 @@ export class LutPreview extends HTMLElement {
             this._srcRgba = null;
             this._stockRgba = renderLinearAsStock(this._linear, this._width, this._height);
             this._mode = 'linear';
-            this._sourceLabel = `内置监看图：ARW 预解码 camera-linear ${data.width}×${data.height}（CPU 回退）`;
+            this._sourceLabel = `内置预览图：ARW 预解码 camera-linear ${data.width}×${data.height}（CPU 回退）`;
           } catch (e) {
-            logWarn('preview', 'camera-linear 监看图加载失败，回退 sRGB JPG', errText(e));
+            logWarn('preview', 'camera-linear 预览图加载失败，回退 sRGB JPG', errText(e));
             await this._loadSrgbFromSrc(LutConfig.preview.asset);
-            this._sourceLabel = '内置监看图（sRGB 回退）';
+            this._sourceLabel = '内置预览图（sRGB 回退）';
           }
         }
       }
@@ -584,11 +735,11 @@ export class LutPreview extends HTMLElement {
       }
       this._updateMeta();
       this._renderNow(true);
-      logInfo('preview', '监看图就绪', `${this._mode} · ${this._width}×${this._height} · ${this._sourceLabel}`);
+      logInfo('preview', '预览图就绪', `${this._mode} · ${this._width}×${this._height} · ${this._sourceLabel}`);
     } catch (e) {
       console.error(e);
-      this._showMsg(`监看图加载失败：${errText(e)}`);
-      logError('preview', '监看图加载失败', errText(e));
+      this._showMsg(`预览图加载失败：${errText(e)}`);
+      logError('preview', '预览图加载失败', errText(e));
     }
   }
 
@@ -599,24 +750,24 @@ export class LutPreview extends HTMLElement {
     try {
       const picked = await pickImage();
       if (!picked) {
-        logInfo('preview', '更换监看图已取消');
+        logInfo('preview', '更换预览图已取消');
         return;
       }
-      logInfo('preview', '选择监看图', `${picked.name} · ${picked.bytes.length} B`);
+      logInfo('preview', '选择预览图', `${picked.name} · ${picked.bytes.length} B`);
       this._showMsg('处理图片中…');
       const processed = await preprocessMonitorImage(picked.bytes);
-      saveCustomMonitor(processed.dataUrl, picked.name || '自定义监看图');
-      toast('已更换监看图', 'ok');
-      logInfo('preview', '已保存自定义监看图', `${picked.name} · ${processed.dataUrl.length} chars`);
+      saveCustomMonitor(processed.dataUrl, picked.name || '自定义预览图');
+      toast('已更换预览图', 'ok');
+      logInfo('preview', '已保存自定义预览图', `${picked.name} · ${processed.dataUrl.length} chars`);
       this._custom = getCustomMonitor();
       await this._loadMonitor();
     } catch (e) {
       if (e && e.name === 'NotAllowedError') {
         toast('需要在系统文件选择器里允许选择图片', 'bad');
       } else {
-        toast(`更换监看图失败：${errText(e)}`, 'bad');
+        toast(`更换预览图失败：${errText(e)}`, 'bad');
       }
-      logError('preview', '更换监看图失败', errText(e));
+      logError('preview', '更换预览图失败', errText(e));
     } finally {
       this._replacing = false;
       this._els.replaceMonitor.disabled = false;
@@ -627,8 +778,8 @@ export class LutPreview extends HTMLElement {
     if (this._replacing) return;
     clearCustomMonitor();
     this._custom = null;
-    toast('已恢复内置 camera-linear 监看图', 'ok');
-    logInfo('preview', '已恢复默认 camera-linear 监看图');
+    toast('已恢复内置 camera-linear 预览图', 'ok');
+    logInfo('preview', '已恢复默认 camera-linear 预览图');
     await this._loadMonitor();
   }
 }

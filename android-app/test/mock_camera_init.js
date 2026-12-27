@@ -64,6 +64,17 @@
   </item>
 </DIDL-Lite>`;
 
+  const ARW_ONLY_ITEM = `<item id="6" parentID="PushRoot" restricted="1">
+    <dc:title>DSC09834.ARW</dc:title><dc:date>2026-12-18T09:00:00</dc:date>
+    <res protocolInfo="http-get:*:image/jpeg:DLNA.ORG_PN=JPEG_TN" resolution="160x106" size="4700">http://192.168.122.1:64321/TN_DSC09834.ARW?!6!http-get:*:image/jpeg:DLNA.ORG_PN=JPEG_TN</res>
+  </item>
+</DIDL-Lite>`;
+
+  function fullDidl() {
+    if (!window.__MOCK_ARW_ONLY__) return DIDL;
+    return DIDL.replace('</DIDL-Lite>', ARW_ONLY_ITEM);
+  }
+
   const DESC = `<?xml version="1.0"?>
 <root xmlns="urn:schemas-upnp-org:device-1-0"><device><friendlyName>ILCE-7C</friendlyName>
 <serviceList>
@@ -89,8 +100,11 @@
 
   function handleHttp(method, url, headers, bodyText) {
     // 缩略图
-    if (/\/TN_[^/]+/.test(url) || /\/SM_[^/]+/.test(url)) {
+    if (/\/TN_[^/]+/.test(url)) {
       return { ok: true, status: 200, base64: TINY_JPEG_B64, error: '' };
+    }
+    if (/\/LRG_[^/]+/.test(url) || /\/SM_[^/]+/.test(url)) {
+      return { ok: true, status: 200, base64: window.__MOCK_PREVIEW_B64__ || TINY_JPEG_B64, error: '' };
     }
     // DLNA 描述
     if (url.includes(':64321/DmsDescPush.xml')) {
@@ -99,49 +113,101 @@
     if (url.includes(':64321/dd.xml') || url.includes(':64321/DmsDesc.xml')) {
       return { ok: false, status: 404, base64: '', error: 'HTTP 404' };
     }
-    // DLNA SOAP
+    // DLNA SOAP（按 A7C 2.03 原厂协议：XPlsDesc 只有 X_GetPushRoot，没有 X_GetContentList）
     if (url.includes(':64321/upnp/control/XPushList')) {
+      const am = bodyText.match(/<u:(X_[A-Za-z]+)/);
+      if (am) log('soap', { action: am[1] });
       if (bodyText.includes('X_TransferStart')) {
         return { ok: true, status: 200, base64: b64FromText(soap('<u:X_TransferStartResponse xmlns:u="urn:schemas-sony-com:service:XPushList:1"/>')), error: '' };
       }
       if (bodyText.includes('X_TransferEnd')) {
         return { ok: true, status: 200, base64: b64FromText(soap('<u:X_TransferEndResponse xmlns:u="urn:schemas-sony-com:service:XPushList:1"/>')), error: '' };
       }
-      if (bodyText.includes('X_GetContentList')) {
-        const startM = bodyText.match(/<StartIndex>(\d+)<\/StartIndex>/);
-        const start = startM ? Number(startM[1]) : 0;
-        const cidM = bodyText.match(/<ContainerID>([^<]*)<\/ContainerID>/);
-        const cid = cidM ? cidM[1] : 'PushRoot';
-        const didlWrap = (inner) => `<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">${inner}</DIDL-Lite>`;
-        if (window.__MOCK_PROGRESSIVE__) {
-          // 渐进读取模拟：根先返回 3 个日期目录；各目录按不同延迟返回照片，验证“边读边显示”
-          const allItems = DIDL.match(/<item[\s\S]*?<\/item>/g) || [];
-          const pick = (...ids) => allItems.filter((x) => ids.some((id) => x.includes(`<item id="${id}"`))).join('\n');
-          const cont = (id, title) => `<container id="${id}" parentID="PushRoot" restricted="1"><dc:title>${title}</dc:title><upnp:class>object.container</upnp:class></container>`;
-          let inner = '';
-          let delayMs = 15;
-          if (start > 0) inner = '';
-          else if (cid === 'PushRoot' || cid === 'PhotoRoot' || cid === '0') {
-            inner = cont('2026-12-21', '2026-12-21') + cont('2026-12-20', '2026-12-20') + cont('2026-12-19', '2026-12-19');
-            delayMs = 10;
-          } else if (cid === '2026-12-21') { inner = pick('3'); delayMs = 20; }
-          else if (cid === '2026-12-20') { inner = pick('1', '2'); delayMs = 650; }
-          else if (cid === '2026-12-19') { inner = pick('4', '5', '9'); delayMs = 950; }
-          return { ok: true, status: 200, delayMs, base64: b64FromText(soap(`<u:X_GetContentListResponse xmlns:u="urn:schemas-sony-com:service:XPushList:1">${didlWrap(inner)}</u:X_GetContentListResponse>`)), error: '' };
-        }
-        const didl = (start === 0 && (cid === 'PushRoot' || cid === 'PhotoRoot' || cid === '0')) ? DIDL : DIDL.replace(/<item[\s\S]*?<\/item>/g, '');
-        return { ok: true, status: 200, base64: b64FromText(soap(`<u:X_GetContentListResponse xmlns:u="urn:schemas-sony-com:service:XPushList:1">${didl}</u:X_GetContentListResponse>`)), error: '' };
+      if (bodyText.includes('X_GetPushRoot')) {
+        return { ok: true, status: 200, base64: b64FromText(soap('<u:X_GetPushRootResponse xmlns:u="urn:schemas-sony-com:service:XPushList:1"><ObjectID>PushRoot</ObjectID></u:X_GetPushRootResponse>')), error: '' };
       }
       return { ok: false, status: 500, base64: '', error: 'HTTP 500' };
     }
-    // DLNA ContentDirectory 回退（SOAP Browse，Result 内为转义 DIDL）
+    // 原厂 ContentDirectory Browse（Result 内为转义 DIDL；真实机身 DateView 返回日期目录）
     if (url.includes(':64321/upnp/control/ContentDirectory')) {
+      const am = bodyText.match(/<u:(Browse)/);
+      if (am) log('soap', { action: 'Browse' });
       const startM = bodyText.match(/<StartingIndex>(\d+)<\/StartingIndex>/);
       const start = startM ? Number(startM[1]) : 0;
-      const escDidl = start === 0 ? DIDL : DIDL.replace(/<item[\s\S]*?<\/item>/g, '');
-      const n = start === 0 ? 6 : 0;
-      const body = `<u:BrowseResponse xmlns:u="urn:schemas-upnp-org:service:ContentDirectory:1"><Result>${escDidl.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</Result><NumberReturned>${n}</NumberReturned><TotalMatches>6</TotalMatches></u:BrowseResponse>`;
-      return { ok: true, status: 200, base64: b64FromText(soap(body)), error: '' };
+      const countM = bodyText.match(/<RequestedCount>(\d+)<\/RequestedCount>/);
+      const reqCount = countM ? Number(countM[1]) : 0;
+      const sortM = bodyText.match(/<SortCriteria>([\s\S]*?)<\/SortCriteria>/);
+      const sortCriteria = sortM ? sortM[1].trim() : '';
+      const cidM = bodyText.match(/<ObjectID>([^<]*)<\/ObjectID>/);
+      const cid = cidM ? cidM[1] : 'PushRoot';
+      log('browse', { cid, start, sort: sortCriteria, reqCount });
+      const allItems = DIDL.match(/<item[\s\S]*?<\/item>/g) || [];
+      const pick = (...ids) => allItems.filter((x) => ids.some((id) => x.includes(`<item id="${id}"`))).join('\n');
+      const cont = (id, title, childCount = 0) => `<container id="${id}" parentID="PushRoot" restricted="1" childCount="${childCount}"><dc:title>${title}</dc:title><upnp:class>object.container</upnp:class></container>`;
+      let inner = '';
+      let total = 0;
+      let delayMs = 12;
+      // 大相册排序测试：模拟 A7C 真实行为——根日期目录旧→新、单目录 60 张、每次最多回 50 条；
+      // 默认升序（旧编号在前），SortCriteria 以 '-' 开头才降序。__MOCK_IGNORE_SORT__ 可强制忽略排序走尾部倒读兜底。
+      if (window.__MOCK_A7C_BIG__) {
+        const ignoreSort = !!window.__MOCK_IGNORE_SORT__;
+        const makeBigItem = (n, date) => {
+          const stem = `DSC${n}`;
+          return `<item id="b${n}" parentID="${date}" restricted="1"><dc:title>${stem}.JPG</dc:title><dc:date>${date}T10:00:00</dc:date><res protocolInfo="http-get:*:image/jpeg:DLNA.ORG_PN=JPEG_TN" resolution="160x106" size="5000">http://192.168.122.1:64321/TN_${stem}.JPG?!b${n}!http-get:*:image/jpeg:DLNA.ORG_PN=JPEG_TN</res></item>`;
+        };
+        if (cid === 'PushRoot' || cid === 'PhotoRoot' || cid === '0') {
+          if (start > 0) inner = '';
+          else inner = cont('2026-12-19', '2026-12-19', 3) + cont('2026-12-21', '2026-12-21', 60);
+          total = start > 0 ? 2 : 2;
+          delayMs = 20;
+        } else if (cid === '2026-12-21' || cid === '2026-12-19') {
+          const numbers = cid === '2026-12-21'
+            ? Array.from({ length: 60 }, (_, i) => 10001 + i)
+            : [9901, 9902, 9903];
+          let list = numbers.map((n) => makeBigItem(n, cid));
+          if (!ignoreSort && sortCriteria.trim().startsWith('-')) list = list.reverse();
+          total = list.length;
+          const cap = Math.min(reqCount || 50, 50);
+          const pageItems = list.slice(start, start + cap);
+          inner = pageItems.join('\n');
+          delayMs = 35;
+        }
+      } else if (window.__MOCK_PROGRESSIVE__) {
+        // 渐进读取模拟：根先返回 3 个日期目录；各目录按不同延迟返回照片，验证“边读边显示”
+        if (start > 0) inner = '';
+        else if (cid === 'PushRoot' || cid === 'PhotoRoot' || cid === '0') {
+          inner = cont('2026-12-21', '2026-12-21', 1) + cont('2026-12-20', '2026-12-20', 1) + cont('2026-12-19', '2026-12-19', 1);
+          delayMs = 10;
+        } else if (cid === '2026-12-21') { inner = pick('3'); delayMs = 20; }
+        else if (cid === '2026-12-20') { inner = pick('1', '2'); delayMs = 650; }
+        else if (cid === '2026-12-19') { inner = pick('4', '5', '9'); delayMs = 950; }
+      } else if (window.__MOCK_JPG_ONLY_DATE__) {
+        // RAW 筛选回归：日期 2026-12-21 只有纯 JPG（无 ARW），日期 2026-12-20 才有 JPG+ARW
+        if (start > 0) inner = '';
+        else if (cid === 'PushRoot' || cid === 'PhotoRoot' || cid === '0') {
+          inner = cont('2026-12-21', '2026-12-21', 1) + cont('2026-12-20', '2026-12-20', 2);
+          delayMs = 10;
+        } else if (cid === '2026-12-21') { inner = pick('3'); delayMs = 15; }
+        else if (cid === '2026-12-20') { inner = pick('1', '2'); delayMs = 700; }
+      } else if (window.__MOCK_DATE_ONLY__) {
+        // 选日期只读该日期测试：根返回 3 个日期（带 childCount 张数）；旧日期很慢，选中 12-20 后不应等 12-19
+        if (start > 0) inner = '';
+        else if (cid === 'PushRoot' || cid === 'PhotoRoot' || cid === '0') {
+          inner = cont('2026-12-21', '2026-12-21', 1) + cont('2026-12-20', '2026-12-20', 1) + cont('2026-12-19', '2026-12-19', 1);
+          delayMs = 10;
+        } else if (cid === '2026-12-21') { inner = pick('3'); delayMs = 15; }
+        else if (cid === '2026-12-20') { inner = pick('1', '2'); delayMs = 180; }
+        else if (cid === '2026-12-19') { inner = pick('4', '5', '9'); delayMs = window.__MOCK_FAST_19__ ? 70 : 1800; }
+      } else if (start === 0 && (cid === 'PushRoot' || cid === 'PhotoRoot' || cid === '0')) {
+        inner = fullDidl();
+      }
+      const didlWrap = (frag) => `<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">${frag}</DIDL-Lite>`;
+      const payload = inner.trim().startsWith('<DIDL-Lite') ? inner : (inner.trim() ? didlWrap(inner) : '');
+      const n = (payload.match(/<(?:item|container)\b/g) || []).length;
+      if (!total) total = n;
+      const esc = payload.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const body = `<u:BrowseResponse xmlns:u="urn:schemas-upnp-org:service:ContentDirectory:1"><Result>${esc}</Result><NumberReturned>${n}</NumberReturned><TotalMatches>${total}</TotalMatches></u:BrowseResponse>`;
+      return { ok: true, status: 200, delayMs, base64: b64FromText(soap(body)), error: '' };
     }
     // 相机 7790
     if (url.includes(':7790/api/v1/info')) {

@@ -44,7 +44,8 @@ class LutStore extends EventTarget {
     super();
     this.libraryUrl = readString(LutConfig.storage.libraryUrl, LutConfig.defaultLibraryUrl);
     this.strength = Math.max(0, Math.min(1, readNumber(LutConfig.storage.strength, LutConfig.preview.defaultStrength)));
-    this.compare = readBool(LutConfig.storage.compare, false);
+    // 原图对比只作为本次会话的临时查看状态，不跨重启保留，避免重开后误以为 LUT/强度不生效
+    this.compare = false;
     this.split = 0.5;
     const sel = readJson(LutConfig.storage.selection, {});
     this.selectedPackId = sel.packId || null;
@@ -74,7 +75,7 @@ class LutStore extends EventTarget {
   _persist(patch) {
     if ('libraryUrl' in patch) write(LutConfig.storage.libraryUrl, this.libraryUrl);
     if ('strength' in patch) write(LutConfig.storage.strength, this.strength);
-    if ('compare' in patch) write(LutConfig.storage.compare, this.compare ? '1' : '0');
+    if ('compare' in patch) write(LutConfig.storage.compare, '');
     if ('selectedPackId' in patch || 'selectedLookSlot' in patch) {
       write(LutConfig.storage.selection, JSON.stringify({
         packId: this.selectedPackId,
@@ -93,7 +94,10 @@ class LutStore extends EventTarget {
   }
 
   selectLook(packId, slot) {
-    this.update({ selectedPackId: packId, selectedLookSlot: Number(slot) || 1 });
+    const patch = { selectedPackId: packId, selectedLookSlot: Number(slot) || 1 };
+    // 切包/换 Look 时自动退出原图对比，确保选中的新 LUT 立即显示
+    if (this.compare) patch.compare = false;
+    this.update(patch);
   }
 
   selectPack(packId) {

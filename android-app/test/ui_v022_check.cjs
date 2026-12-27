@@ -46,7 +46,7 @@ const server = http.createServer((req, res) => {
     version: document.querySelector('#app-version')?.textContent.trim(),
     overflow: document.documentElement.scrollWidth - window.innerWidth,
   }));
-  check('App 改名「索创」（标题/品牌/版本 v0.3.0）', info.title === '索创' && info.h1 === '索创' && info.version === 'v0.3.0', JSON.stringify(info));
+  check('App 改名「索创」（标题/品牌/版本 v0.3.8）', info.title === '索创' && info.h1 === '索创' && info.version === 'v0.3.8', JSON.stringify(info));
   check('桌面端无横向溢出', info.overflow <= 0, `overflow=${info.overflow}`);
 
   // 2. 设置页致谢
@@ -55,12 +55,14 @@ const server = http.createServer((req, res) => {
   await page.waitForTimeout(120);
   info = await page.evaluate(() => {
     const s = document.querySelector('lut-settings');
-    const th = s.querySelector('.lut-thanks-text')?.textContent.replace(/\s+/g, ' ').trim() || '';
+    const ths = [...s.querySelectorAll('.lut-thanks-text')].map((e) => e.textContent.replace(/\s+/g, ' ').trim());
+    const th = ths.join('\n') || '';
     const about = s.querySelector('.lut-about')?.textContent.replace(/\s+/g, ' ').trim() || '';
-    return { th, about };
+    return { th, thCount: ths.length, about };
   });
   check('设置页有致谢卡片（王总、郑星星儿、cmsang、a7c 交流群开发者们）', ['王总', '郑星星儿', 'cmsang', 'a7c 交流群开发者们', '夜以继日', '开发和测试'].every((k) => info.th.includes(k)), info.th);
-  check('设置页关于显示「索创」、版本号与作者 Evan', info.about.includes('索创') && info.about.includes('v0.3.0') && info.about.includes('作者：Evan'), info.about);
+  check('致谢恢复为最初单段文案，不再追加「上游开源致谢」', info.thCount === 1 && !/上游开源致谢|edwardvon|kalicyh|Zephyr73|nolan2628/.test(info.th), `paragraphs=${info.thCount}`);
+  check('设置页关于显示「索创」、版本号与作者 Evan', info.about.includes('索创') && info.about.includes('v0.3.8') && info.about.includes('作者：Evan'), info.about);
   await page.screenshot({ path: path.join(TEST_DIR, 'ui_v022_settings.png'), fullPage: true });
   await page.click('[data-page="settings"] [data-back]');
   await page.waitForTimeout(150);
@@ -87,7 +89,7 @@ const server = http.createServer((req, res) => {
   });
   check('相册 3 张照片的 RAW 按钮都显示且可用', info.cards.length === 3 && info.cards.every((c) => c.rawDisabled === false && c.badges.includes('RAW')), JSON.stringify(info.cards.map((c) => [c.name, c.badges, c.rawDisabled])));
   check('未标注 RAW 的照片提示按 ORG 通道尝试', /ORG 通道尝试/.test(info.cards[0].rawTitle), info.cards[0].rawTitle);
-  check('组件日志记录 RAW 识别结果（raw=3 rawDerived=1）', /photos=3 raw=3 rawDerived=1/.test(info.rawLog), info.rawLog);
+  check('组件日志记录 RAW 识别结果（rawEntry=2 raw=3 rawDerived=1）', /photos=3 rawEntry=2 raw=3 rawDerived=1/.test(info.rawLog), info.rawLog);
 
   // 4. 单张下载 RAW（DSC09837）写入实际文件 + localStorage 记录
   await page.click('lut-transfer-gallery .lut-photo-card[data-id="DSC09837"] [data-dl="raw"]');

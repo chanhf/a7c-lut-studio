@@ -1,4 +1,4 @@
-// 监看图资源：内置 ARW 预解码 camera-linear（monitor.raw）与自定义监看图（localStorage）。
+// 预览图资源：内置 ARW 预解码 camera-linear（monitor.raw）与自定义预览图（localStorage）。
 import { LutConfig } from '../config.js';
 
 export const MONITOR_MAGIC = 'ZVCRAW01';
@@ -20,20 +20,20 @@ export function decodeZvcRawSamples(buffer, flags, count) {
 }
 
 export function parseMonitorRaw(buffer) {
-  if (!buffer || buffer.byteLength < 20) throw new Error('camera-linear 监看图数据为空');
+  if (!buffer || buffer.byteLength < 20) throw new Error('camera-linear 预览图数据为空');
   const head = new Uint8Array(buffer, 0, 8);
   let magic = '';
   for (let i = 0; i < 8; i++) magic += String.fromCharCode(head[i]);
-  if (magic !== MONITOR_MAGIC) throw new Error(`监看图格式不正确（magic=${magic}）`);
+  if (magic !== MONITOR_MAGIC) throw new Error(`预览图格式不正确（magic=${magic}）`);
   const dv = new DataView(buffer);
   const width = dv.getUint32(8, true);
   const height = dv.getUint32(12, true);
   const flags = dv.getUint32(16, true);
-  if (!width || !height || width > 4096 || height > 4096) throw new Error('监看图尺寸异常');
-  if (flags !== 0 && flags !== 1) throw new Error(`不支持的监看图格式 flags=${flags}`);
+  if (!width || !height || width > 4096 || height > 4096) throw new Error('预览图尺寸异常');
+  if (flags !== 0 && flags !== 1) throw new Error(`不支持的预览图格式 flags=${flags}`);
   const count = width * height * 3;
   const expected = 20 + count * 2;
-  if (buffer.byteLength < expected) throw new Error('camera-linear 监看图数据不完整');
+  if (buffer.byteLength < expected) throw new Error('camera-linear 预览图数据不完整');
   const u16 = decodeZvcRawSamples(buffer, flags, count);
   const linear = new Float32Array(count);
   for (let i = 0; i < count; i++) {
@@ -45,21 +45,21 @@ export function parseMonitorRaw(buffer) {
 
 export async function fetchMonitorBuffer(url) {
   const resp = await fetch(url, { cache: 'no-store' });
-  if (!resp.ok) throw new Error(`加载内置 camera-linear 监看图失败：HTTP ${resp.status}`);
+  if (!resp.ok) throw new Error(`加载内置 camera-linear 预览图失败：HTTP ${resp.status}`);
   const buffer = await resp.arrayBuffer();
-  if (!buffer || buffer.byteLength < 20) throw new Error('camera-linear 监看图数据为空');
+  if (!buffer || buffer.byteLength < 20) throw new Error('camera-linear 预览图数据为空');
   const head = new Uint8Array(buffer, 0, 8);
   let magic = '';
   for (let i = 0; i < 8; i++) magic += String.fromCharCode(head[i]);
-  if (magic !== MONITOR_MAGIC) throw new Error(`监看图格式不正确（magic=${magic}）`);
+  if (magic !== MONITOR_MAGIC) throw new Error(`预览图格式不正确（magic=${magic}）`);
   const dv = new DataView(buffer);
   const width = dv.getUint32(8, true);
   const height = dv.getUint32(12, true);
   const flags = dv.getUint32(16, true);
-  if (!width || !height || width > 8192 || height > 8192) throw new Error('监看图尺寸异常');
-  if (flags !== 0 && flags !== 1) throw new Error(`不支持的监看图格式 flags=${flags}`);
+  if (!width || !height || width > 8192 || height > 8192) throw new Error('预览图尺寸异常');
+  if (flags !== 0 && flags !== 1) throw new Error(`不支持的预览图格式 flags=${flags}`);
   const expected = 20 + width * height * 3 * 2;
-  if (buffer.byteLength < expected) throw new Error('camera-linear 监看图数据不完整');
+  if (buffer.byteLength < expected) throw new Error('camera-linear 预览图数据不完整');
   return { width, height, flags, buffer };
 }
 
@@ -72,7 +72,7 @@ export function getCustomMonitor() {
   try {
     const dataUrl = localStorage.getItem(LutConfig.monitor.storageKey);
     if (!dataUrl) return null;
-    const name = localStorage.getItem(LutConfig.monitor.nameKey) || '自定义监看图';
+    const name = localStorage.getItem(LutConfig.monitor.nameKey) || '自定义预览图';
     return { dataUrl, name };
   } catch (_) {
     return null;
@@ -82,10 +82,10 @@ export function getCustomMonitor() {
 export function saveCustomMonitor(dataUrl, name) {
   try {
     localStorage.setItem(LutConfig.monitor.storageKey, dataUrl);
-    localStorage.setItem(LutConfig.monitor.nameKey, String(name || '自定义监看图'));
+    localStorage.setItem(LutConfig.monitor.nameKey, String(name || '自定义预览图'));
     return true;
   } catch (e) {
-    throw new Error(`保存自定义监看图失败（本地存储空间不足？）：${e.message || e}`);
+    throw new Error(`保存自定义预览图失败（本地存储空间不足？）：${e.message || e}`);
   }
 }
 
@@ -101,13 +101,14 @@ export function loadImageFromSrc(src) {
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('监看图解码失败'));
+    img.onerror = () => reject(new Error('预览图解码失败'));
     img.src = src;
   });
 }
 
 /**
- * 把用户选择的图片字节压缩成适合本地保存的 JPEG dataURL（最长边 maxStoredSide）。
+ * 把用户选择的任意大小图片压成适合本地保存的 JPEG dataURL：
+ * 优先保持 maxStoredSide，超出本地存储预算时先降质量、再逐步缩小尺寸，不再直接报错拒绝。
  * @param {Uint8Array} bytes
  * @returns {Promise<{dataUrl:string,width:number,height:number}>}
  */
@@ -119,33 +120,37 @@ export async function preprocessMonitorImage(bytes) {
     img = await loadImageFromSrc(objUrl);
   } catch (e) {
     URL.revokeObjectURL(objUrl);
-    throw new Error('无法读取这张图片，请换成 JPG / PNG');
+    throw new Error('无法读取这张图片，请换成 JPG / PNG / WebP');
   }
   try {
-    const maxSide = LutConfig.monitor.maxStoredSide;
     const sw = img.naturalWidth || img.width;
     const sh = img.naturalHeight || img.height;
     if (!sw || !sh) throw new Error('图片尺寸无效');
-    const scale = Math.min(1, maxSide / Math.max(sw, sh));
-    const w = Math.max(1, Math.round(sw * scale));
-    const h = Math.max(1, Math.round(sh * scale));
+    const maxStored = LutConfig.monitor.maxDataUrlBytes;
     const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
     const ctx = canvas.getContext('2d');
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, 0, 0, w, h);
-    let quality = LutConfig.monitor.jpegQuality;
-    let dataUrl = canvas.toDataURL('image/jpeg', quality);
-    while (dataUrl.length > LutConfig.monitor.maxDataUrlBytes && quality > 0.5) {
-      quality -= 0.08;
-      dataUrl = canvas.toDataURL('image/jpeg', quality);
+    let side = LutConfig.monitor.maxStoredSide;
+    let last = null;
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const scale = Math.min(1, side / Math.max(sw, sh));
+      const w = Math.max(1, Math.round(sw * scale));
+      const h = Math.max(1, Math.round(sh * scale));
+      canvas.width = w;
+      canvas.height = h;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, w, h);
+      let quality = LutConfig.monitor.jpegQuality;
+      let dataUrl = canvas.toDataURL('image/jpeg', quality);
+      while (dataUrl.length > maxStored && quality > 0.45) {
+        quality -= 0.08;
+        dataUrl = canvas.toDataURL('image/jpeg', quality);
+      }
+      last = { dataUrl, width: w, height: h };
+      if (dataUrl.length <= maxStored) return last;
+      side = Math.max(320, Math.round(side * 0.8));
     }
-    if (dataUrl.length > LutConfig.monitor.maxDataUrlBytes) {
-      throw new Error('图片压缩后仍偏大，请换一张更小的图片');
-    }
-    return { dataUrl, width: w, height: h };
+    return last;
   } finally {
     URL.revokeObjectURL(objUrl);
   }

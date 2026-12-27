@@ -4,7 +4,7 @@
 // ============================================================
 export const LutConfig = {
   appName: '索创',
-  version: '0.3.0',
+  version: '0.3.8',
   author: 'Evan',
 
   // 默认走 jsDelivr CDN（GitHub raw 在国内常被墙/超时）。
@@ -12,16 +12,16 @@ export const LutConfig = {
   defaultLibraryUrl: 'https://cdn.jsdelivr.net/gh/chanhf/zvc-lut-library@main/index.json',
 
   preview: {
-    asset: './assets/monitor.jpg',          // sRGB 回退/占位监看图
-    linearAsset: './assets/monitor_4k.raw', // 内置监看图：ARW 预解码 camera-linear 3840×2160（ZVCRAW01）
+    asset: './assets/monitor.jpg',          // sRGB 回退/占位预览图
+    linearAsset: './assets/monitor_2k.raw', // 内置预览图：ARW 预解码 camera-linear 2560×1440（ZVCRAW01，16 位）
     linearFallbackAsset: './assets/monitor.raw', // 480×321 轻量 camera-linear，WebGL 不可用时回退
-    renderer: 'webgl',                      // webgl=4K GPU 渲染；cpu=强制 CPU（调试）
+    renderer: 'webgl',                      // webgl=2K GPU 渲染；cpu=强制 CPU（调试）
     maxWidth: 1600,                         // sRGB 自定义图 CPU 预览最大宽度
     maxHeight: 1200,
     defaultStrength: 1.0,                   // 默认强度 0..1
     strengthStep: 0.01,
     renderDebounceMs: 60,                   // CPU 防抖
-    glDebounceMs: 16,                       // WebGL 4K 防抖（拖动强度条时即时响应）
+    glDebounceMs: 16,                       // WebGL 2K 防抖（拖动强度条时即时响应）
     enableGrid: true,                       // 是否应用 405 网格
   },
 
@@ -49,16 +49,18 @@ export const LutConfig = {
     defaultIp: '192.168.122.1',
     defaultPort: 64321,
     timeoutMs: 15000,
-    browsePageCount: 100,   // 每次 X_GetContentList / Browse 请求条数
+    browsePageCount: 200,   // 每次 ContentDirectory Browse 请求条数（原厂 Imaging Edge 也是 200）
+    browseSort: '',         // 保持空 SortCriteria（A7C 真机传非空会 Browse 失败）；最新在前改由尾部倒读保证
+    browseConcurrency: 3,   // 按日期目录并发读取数（加速相册首屏与后续补齐）
     maxItems: 1200,         // 最多读取照片数上限，防止递归失控
-    thumbConcurrency: 6,    // 缩略图并发加载数（网页直连失败时的原生桥回退并发）
+    thumbConcurrency: 8,    // 缩略图并发加载数（网页直连失败时的原生桥回退并发）
     pageSize: 120,          // 相册网格一次渲染的卡片数（点“加载更多”追加）
   },
 
   monitor: {
-    storageKey: 'a7clut.monitorImage.v1', // 自定义监看图（dataURL）存这里
+    storageKey: 'a7clut.monitorImage.v1', // 自定义预览图（dataURL）存这里
     nameKey: 'a7clut.monitorImageName.v1',
-    maxStoredSide: 960,                    // 保存自定义监看图时的长边上限
+    maxStoredSide: 960,                    // 保存自定义预览图时的长边上限
     jpegQuality: 0.86,
     maxDataUrlBytes: 1200000,              // 超过则提示换小图
   },

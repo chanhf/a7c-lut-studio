@@ -1,4 +1,4 @@
-// WebGL2 4K 预览渲染器：与 renderer.js 的 camera-linear 管线逐公式对齐。
+// WebGL2 2K 预览渲染器：与 renderer.js 的 camera-linear 管线逐公式对齐。
 // 输入必须是 ZVCRAW01（int16 LE 线性 RGB，值 = linear * 16383），输出 8bit 画布。
 // 仅使用 WebGL2 核心能力（RGB16UI 纹理、R32F LUT、3D 网格纹理），不依赖扩展。
 import { preparePipeline, stockLook } from './renderer.js';
@@ -147,15 +147,15 @@ export function parseZvcRaw(buffer) {
   const dv = new DataView(buffer);
   let magic = '';
   for (let i = 0; i < 8 && i < bytes.length; i++) magic += String.fromCharCode(bytes[i]);
-  if (magic !== 'ZVCRAW01') throw new Error('监看图格式不是 ZVCRAW01');
-  if (bytes.length < 20) throw new Error('监看图头部不完整');
+  if (magic !== 'ZVCRAW01') throw new Error('预览图格式不是 ZVCRAW01');
+  if (bytes.length < 20) throw new Error('预览图头部不完整');
   const width = dv.getUint32(8, true);
   const height = dv.getUint32(12, true);
   const flags = dv.getUint32(16, true);
-  if (flags !== 0 && flags !== 1) throw new Error(`不支持的监看图格式 flags=${flags}`);
+  if (flags !== 0 && flags !== 1) throw new Error(`不支持的预览图格式 flags=${flags}`);
   const count = width * height * 3;
   const expected = 20 + count * 2;
-  if (bytes.length < expected) throw new Error(`监看图数据不完整（${bytes.length}/${expected}）`);
+  if (bytes.length < expected) throw new Error(`预览图数据不完整（${bytes.length}/${expected}）`);
   return { width, height, flags, pixels: decodeZvcRawSamples(buffer, flags, count) };
 }
 
@@ -265,7 +265,7 @@ export class WebGLLinearRenderer {
       gl.RGB_INTEGER, gl.UNSIGNED_SHORT, raw.pixels,
     );
     const err = gl.getError();
-    if (err !== gl.NO_ERROR) throw new Error(`线性监看图上传失败（GL 0x${err.toString(16)}）`);
+    if (err !== gl.NO_ERROR) throw new Error(`线性预览图上传失败（GL 0x${err.toString(16)}）`);
     this._srcTex = tex;
     this.srcSize = { width: raw.width, height: raw.height };
     this.canvas.width = raw.width;

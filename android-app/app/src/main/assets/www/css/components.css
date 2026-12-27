@@ -93,6 +93,7 @@
   border-radius: 14px;
   border: 1px solid #222b34;
   overflow: hidden;
+  cursor: zoom-in;
   background:
     radial-gradient(500px 280px at 50% 45%, rgba(255, 255, 255, 0.045), transparent 70%),
     #050708;
@@ -102,6 +103,112 @@
   width: 100%;
   height: auto;
   background: #050708;
+}
+.lut-zoom-hint {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(8, 10, 12, 0.72);
+  border: 1px solid rgba(227, 24, 55, 0.45);
+  color: #ffd6dc;
+  font-size: 11px;
+  font-weight: 600;
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+.lut-zoom-close,
+.lut-zoom-tip {
+  display: none;
+}
+body.lut-zoom-lock {
+  overflow: hidden;
+}
+.lut-stage.is-zoom-open {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  width: auto;
+  height: auto;
+  max-width: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  padding: calc(56px + env(safe-area-inset-top)) 10px calc(18px + env(safe-area-inset-bottom));
+  background: rgba(3, 5, 7, 0.98);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.lut-stage.is-zoom-open canvas {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 4px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.55);
+}
+.lut-stage.is-zoom-open.is-magnified {
+  display: block;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-left: 0;
+  padding-right: 0;
+  cursor: zoom-out;
+}
+.lut-stage.is-zoom-open.is-magnified canvas {
+  display: block;
+  width: 200%;
+  max-width: none;
+  max-height: none;
+  height: auto;
+  margin: 0 auto;
+  cursor: zoom-out;
+}
+.lut-stage.is-zoom-open .lut-zoom-hint,
+.lut-stage.is-zoom-open .lut-stage-tag {
+  display: none;
+}
+.lut-stage.is-zoom-open .lut-zoom-close {
+  display: grid;
+  place-items: center;
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top));
+  right: 12px;
+  z-index: 1010;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(15, 18, 22, 0.86);
+  color: #fff;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+.lut-stage.is-zoom-open .lut-zoom-close:active {
+  background: var(--lut-accent);
+  border-color: var(--lut-accent);
+}
+.lut-stage.is-zoom-open .lut-zoom-tip {
+  display: block;
+  position: fixed;
+  top: calc(18px + env(safe-area-inset-top));
+  left: 14px;
+  z-index: 1010;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 18, 22, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #ffd6dc;
+  font-size: 12px;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
 }
 .lut-stage-tag {
   position: absolute;
@@ -179,8 +286,8 @@
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 .lut-pack.is-active {
-  border-color: rgba(243, 181, 68, 0.45);
-  background: rgba(243, 181, 68, 0.055);
+  border-color: rgba(227, 24, 55, 0.45);
+  background: rgba(227, 24, 55, 0.055);
 }
 .lut-pack-row {
   display: flex;
@@ -242,8 +349,8 @@
   background: rgba(255, 255, 255, 0.06);
 }
 .lut-look-chip.is-on {
-  border-color: rgba(243, 181, 68, 0.55);
-  background: rgba(243, 181, 68, 0.13);
+  border-color: rgba(227, 24, 55, 0.55);
+  background: rgba(227, 24, 55, 0.13);
 }
 .lut-look-slot {
   flex: 0 0 auto;
@@ -583,7 +690,7 @@ lut-debug-log {
   color: var(--lut-accent);
 }
 .lut-log-row.warn {
-  background: rgba(243, 181, 68, 0.06);
+  background: rgba(227, 24, 55, 0.06);
 }
 .lut-log-row.error .lut-log-lvl {
   color: var(--lut-danger);
@@ -725,30 +832,64 @@ lut-debug-log {
   flex-direction: column;
   gap: 10px;
 }
-.lut-date-chips {
+.lut-gallery-datebar {
   display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lut-date-select {
+  position: relative;
+  flex: 1 1 170px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
   gap: 6px;
-  overflow-x: auto;
-  padding-bottom: 2px;
-  scrollbar-width: thin;
-}
-.lut-chip {
-  flex: 0 0 auto;
-  min-height: 30px;
-  padding: 0 11px;
-  border-radius: 999px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: var(--lut-radius-sm);
   border: 1px solid var(--lut-border);
-  background: var(--lut-panel-2);
-  color: var(--lut-text-2);
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
+  background: #10151a;
+  color: var(--lut-muted);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
-.lut-chip:hover { background: var(--lut-panel-3); }
-.lut-chip.on {
+.lut-date-select:focus-within {
+  border-color: rgba(227, 24, 55, 0.7);
+  box-shadow: var(--lut-focus-ring);
+}
+.lut-date-label {
+  flex: 0 0 auto;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--lut-muted);
+}
+.lut-date-select select {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 34px;
+  padding: 0 18px 0 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--lut-text);
+  font-size: 13px;
+  font-weight: 600;
+  appearance: none;
+  -webkit-appearance: none;
+  text-overflow: ellipsis;
+}
+.lut-date-select select option {
+  background: #11161b;
+  color: var(--lut-text);
+}
+.lut-date-caret {
+  position: absolute;
+  right: 10px;
+  pointer-events: none;
   color: var(--lut-accent-strong);
-  border-color: rgba(243, 181, 68, 0.55);
-  background: rgba(243, 181, 68, 0.14);
+  font-size: 11px;
+}
+.lut-sort-seg {
+  flex: 0 0 auto;
 }
 .lut-gallery-row {
   display: flex;
@@ -770,7 +911,7 @@ lut-debug-log {
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .lut-search:focus-within {
-  border-color: rgba(243, 181, 68, 0.7);
+  border-color: rgba(227, 24, 55, 0.7);
   box-shadow: var(--lut-focus-ring);
 }
 .lut-search input {
@@ -783,6 +924,24 @@ lut-debug-log {
   font-size: 13px;
 }
 .lut-search input::placeholder { color: #61707e; }
+.lut-seg-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.lut-seg-label {
+  flex: 0 0 auto;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--lut-muted);
+}
+.lut-gallery-kindrow {
+  gap: 6px;
+}
+.lut-kind-seg {
+  flex: 0 0 auto;
+}
 .lut-seg {
   display: inline-flex;
   align-items: center;
@@ -805,7 +964,7 @@ lut-debug-log {
 }
 .lut-seg button:hover { color: var(--lut-text-2); }
 .lut-seg button.on {
-  background: rgba(243, 181, 68, 0.18);
+  background: rgba(227, 24, 55, 0.18);
   color: var(--lut-accent-strong);
 }
 .lut-gallery-bulk {
@@ -820,9 +979,9 @@ lut-debug-log {
 .lut-batch-status {
   padding: 8px 10px;
   border-radius: var(--lut-radius-sm);
-  border: 1px solid rgba(76, 201, 192, 0.3);
-  background: rgba(76, 201, 192, 0.07);
-  color: #9be8e2;
+  border: 1px solid rgba(255, 90, 112, 0.3);
+  background: rgba(255, 90, 112, 0.07);
+  color: #ffb3bd;
   font-size: 12px;
   line-height: 1.45;
   word-break: break-word;
@@ -849,16 +1008,20 @@ lut-debug-log {
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .lut-photo-card.sel {
-  border-color: rgba(243, 181, 68, 0.75);
-  box-shadow: 0 0 0 2px rgba(243, 181, 68, 0.2);
+  border-color: rgba(227, 24, 55, 0.75);
+  box-shadow: 0 0 0 2px rgba(227, 24, 55, 0.2);
 }
 .lut-photo-thumb {
   position: relative;
   aspect-ratio: 3 / 2;
   background: #080b0e;
   overflow: hidden;
-  cursor: pointer;
+  cursor: zoom-in;
   user-select: none;
+}
+.lut-photo-thumb:focus-visible {
+  outline: 2px solid var(--lut-accent);
+  outline-offset: -2px;
 }
 .lut-photo-thumb img {
   width: 100%;
@@ -906,30 +1069,39 @@ lut-debug-log {
 }
 .lut-tag.jpg {
   background: rgba(8, 14, 16, 0.72);
-  color: #9be8e2;
-  border-color: rgba(76, 201, 192, 0.45);
+  color: #ffb3bd;
+  border-color: rgba(255, 90, 112, 0.45);
 }
 .lut-tag.raw {
   background: rgba(16, 10, 2, 0.72);
   color: var(--lut-accent-strong);
-  border-color: rgba(243, 181, 68, 0.55);
+  border-color: rgba(227, 24, 55, 0.55);
 }
 .lut-pick {
   position: absolute;
   top: 6px;
   right: 6px;
-  width: 22px;
-  height: 22px;
+  z-index: 2;
+  width: 26px;
+  height: 26px;
+  padding: 0;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  border: 1.5px solid rgba(255, 255, 255, 0.6);
-  background: rgba(8, 10, 12, 0.45);
+  border: 1.5px solid rgba(255, 255, 255, 0.68);
+  background: rgba(8, 10, 12, 0.55);
   color: transparent;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
   line-height: 1;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+.lut-pick:active { transform: scale(0.92); }
+.lut-pick:focus-visible {
+  outline: 2px solid var(--lut-accent);
+  outline-offset: 2px;
 }
 .lut-photo-card.sel .lut-pick {
   background: var(--lut-accent);
@@ -979,12 +1151,12 @@ lut-debug-log {
   white-space: nowrap;
 }
 .lut-dlbtn.jpg {
-  color: #9be8e2;
-  border-color: rgba(76, 201, 192, 0.32);
+  color: #ffb3bd;
+  border-color: rgba(255, 90, 112, 0.32);
 }
 .lut-dlbtn.raw {
   color: var(--lut-accent-strong);
-  border-color: rgba(243, 181, 68, 0.4);
+  border-color: rgba(227, 24, 55, 0.4);
 }
 .lut-dlbtn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.07); }
 .lut-dlbtn:disabled { opacity: 0.35; cursor: not-allowed; }
@@ -1006,6 +1178,220 @@ lut-debug-log {
   display: flex;
   justify-content: center;
   padding-top: 2px;
+}
+
+/* ---------- 传图 · 相机相册放大预览 ---------- */
+.lut-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  background: #030507;
+  color: var(--lut-text);
+  padding-top: env(safe-area-inset-top);
+}
+.lut-viewer[hidden] { display: none; }
+.lut-viewer-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.lut-viewer-info {
+  flex: 1;
+  min-width: 0;
+}
+.lut-viewer-name {
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lut-viewer-sub {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--lut-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lut-viewer-pick {
+  flex: 0 0 auto;
+  min-width: 68px;
+  height: 38px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 19px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(15, 18, 22, 0.86);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.lut-viewer-pick.is-selected {
+  background: var(--lut-accent);
+  border-color: var(--lut-accent);
+  color: #fff;
+}
+.lut-viewer-pick:active {
+  background: var(--lut-accent);
+  border-color: var(--lut-accent);
+}
+.lut-viewer-close {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(15, 18, 22, 0.86);
+  color: #fff;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.lut-viewer-close:active {
+  background: var(--lut-accent);
+  border-color: var(--lut-accent);
+}
+.lut-viewer-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.lut-viewer-img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 4px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.55);
+  cursor: zoom-in;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+.lut-viewer-img[hidden] { display: none; }
+.lut-viewer-spin {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--lut-muted);
+  font-size: 12px;
+  pointer-events: none;
+}
+.lut-viewer-spin[hidden] { display: none; }
+.lut-viewer-spin .spinner {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  border-top-color: var(--lut-accent);
+  animation: lut-photo-spin 0.8s linear infinite;
+}
+.lut-viewer-msg {
+  max-width: 280px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 90, 112, 0.3);
+  background: rgba(255, 90, 112, 0.08);
+  color: #ffb3bd;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+.lut-viewer-msg[hidden] { display: none; }
+.lut-viewer-stage.is-magnified {
+  display: block;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 0;
+  cursor: zoom-out;
+}
+.lut-viewer-stage.is-magnified .lut-viewer-img {
+  display: block;
+  width: 200%;
+  max-width: none;
+  max-height: none;
+  height: auto;
+  margin: 0 auto;
+  border-radius: 0;
+  box-shadow: none;
+  cursor: zoom-out;
+}
+.lut-viewer-foot {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.lut-viewer-tip {
+  min-width: 0;
+  font-size: 11px;
+  color: var(--lut-muted);
+}
+.lut-viewer-nav {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lut-viewer-nav button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.lut-viewer-nav button:active:not(:disabled) {
+  background: var(--lut-accent);
+  border-color: var(--lut-accent);
+}
+.lut-viewer-nav button:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+.lut-viewer-pos {
+  min-width: 48px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--lut-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- 传图 · 下载任务 / 已下载 ---------- */
@@ -1041,13 +1427,13 @@ lut-debug-log {
 }
 .lut-dl-tag.raw {
   color: var(--lut-accent-strong);
-  border-color: rgba(243, 181, 68, 0.5);
-  background: rgba(243, 181, 68, 0.1);
+  border-color: rgba(227, 24, 55, 0.5);
+  background: rgba(227, 24, 55, 0.1);
 }
 .lut-dl-tag.jpg {
-  color: #9be8e2;
-  border-color: rgba(76, 201, 192, 0.4);
-  background: rgba(76, 201, 192, 0.09);
+  color: #ffb3bd;
+  border-color: rgba(255, 90, 112, 0.4);
+  background: rgba(255, 90, 112, 0.09);
 }
 .lut-dl-status {
   margin-left: auto;
@@ -1103,13 +1489,13 @@ lut-debug-log {
 }
 .lut-file-icon.raw {
   color: var(--lut-accent-strong);
-  border-color: rgba(243, 181, 68, 0.45);
-  background: rgba(243, 181, 68, 0.1);
+  border-color: rgba(227, 24, 55, 0.45);
+  background: rgba(227, 24, 55, 0.1);
 }
 .lut-file-icon.jpg {
-  color: #9be8e2;
-  border-color: rgba(76, 201, 192, 0.4);
-  background: rgba(76, 201, 192, 0.08);
+  color: #ffb3bd;
+  border-color: rgba(255, 90, 112, 0.4);
+  background: rgba(255, 90, 112, 0.08);
 }
 .lut-file-row.is-armed {
   border-color: rgba(255, 120, 120, 0.55);
@@ -1172,9 +1558,9 @@ lut-debug-log {
   gap: var(--lut-gap);
 }
 .lut-card-accent {
-  border-color: rgba(243, 181, 68, 0.3);
+  border-color: rgba(227, 24, 55, 0.3);
   background:
-    radial-gradient(420px 180px at 100% 0%, rgba(243, 181, 68, 0.07), transparent 70%),
+    radial-gradient(420px 180px at 100% 0%, rgba(227, 24, 55, 0.07), transparent 70%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012)),
     var(--lut-panel);
 }
@@ -1192,6 +1578,19 @@ lut-debug-log {
   .lut-photo-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
+  }
+  .lut-gallery-datebar {
+    gap: 6px;
+  }
+  .lut-gallery-kindrow {
+    gap: 5px;
+  }
+  .lut-seg-wrap {
+    gap: 5px;
+  }
+  .lut-date-select {
+    flex: 1 1 150px;
+    padding: 0 8px;
   }
   .lut-gallery-bulk {
     gap: 6px;
@@ -1223,7 +1622,7 @@ lut-debug-log {
   line-height: 1.45;
   align-self: center;
 }
-.lut-link-nfc.is-ok { color: #9be8e2; }
+.lut-link-nfc.is-ok { color: #ffb3bd; }
 .lut-link-box .lut-actions-row { margin: 0; }
 .lut-link-box .lut-status,
 .lut-link-box .lut-error-box { margin-top: 8px; }

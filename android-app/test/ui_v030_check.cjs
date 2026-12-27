@@ -21,6 +21,45 @@ function read(rel) { return fs.readFileSync(path.join(ROOT, rel), 'utf8'); }
   const html = read('app/src/main/assets/www/index.html');
   const config = read('app/src/main/assets/www/js/config.js');
   const build = read('tools/build_apk.ps1');
+  const previewJs = read('app/src/main/assets/www/js/components/lut-preview.js');
+  const appJs = read('app/src/main/assets/www/js/app.js');
+  const settingsJs = read('app/src/main/assets/www/js/components/lut-settings.js');
+  const tokensCss = read('app/src/main/assets/www/css/tokens.css');
+  const layoutCss = read('app/src/main/assets/www/css/layout.css');
+  const componentsCss = read('app/src/main/assets/www/css/components.css');
+  const baseCss = read('app/src/main/assets/www/css/base.css');
+  const allCss = tokensCss + layoutCss + componentsCss + baseCss;
+  check('页面主题色统一为图标红色（无残留金色/青色主题令牌）',
+    /--lut-accent:\s*#e31837;/.test(tokensCss) && /--lut-accent-strong:\s*#ff5a70;/.test(tokensCss)
+    && !/243,\s*181,\s*68|f3b544|ffca66|d99a2b|4cc9c0|76,\s*201,\s*192|#fff6e0/.test(allCss), '');
+  check('设置页隐藏全局顶栏与 tab 栏',
+    /shell\.classList\.toggle\('is-settings'/.test(appJs)
+    && /\.lut-shell\.is-settings \.lut-top[\s\S]*?\.lut-shell\.is-settings \.lut-tabs\s*\{[\s\S]*?display:\s*none;/.test(layoutCss), '');
+  check('设置页已移除界面修改包卡片及前端入口',
+    !/界面修改包|data-role="uiImport"|data-role="uiClear"|uiOverlayStatus|pickUiZip|clearUiOverlay/.test(settingsJs), '');
+  check('设置页致谢恢复为最初单段文案',
+    /王总、郑星星儿、cmsang，以及 a7c 交流群开发者们，感谢他们夜以继日的开发和测试。/.test(settingsJs)
+    && !/上游开源致谢|edwardvon|kalicyh|Zephyr73|nolan2628/.test(settingsJs), '');
+  check('滤镜预览支持点击图片全屏放大、2× 切换与退出',
+    /is-zoom-open/.test(previewJs) && /is-magnified/.test(previewJs) && /_openZoom\(/.test(previewJs)
+    && /_toggleZoomMagnify\(/.test(previewJs) && /_closeZoom\(/.test(previewJs)
+    && /\.lut-stage\.is-zoom-open\s*\{/.test(componentsCss), '');
+  check('原图对比状态纳入渲染缓存键，点击后立即重绘', /compare \? 'c' : 'v'/.test(previewJs), '');
+  const storeJs = read('app/src/main/assets/www/js/core/store.js');
+  check('强度滑块修复：input/change 都读取滑块、WebGL 立即重绘、自动退出对比与上下文恢复',
+    /_onStrengthFromSlider\(false\)/.test(previewJs) && /_onStrengthFromSlider\(true\)/.test(previewJs)
+    && /if \(this\._mode === 'linear_gl'\) \{\s*this\._renderNow\(false\);\s*return;\s*\}/.test(previewJs)
+    && /webglcontextlost/.test(previewJs) && /webglcontextrestored/.test(previewJs)
+    && /this\.compare = false;/.test(storeJs) && /if \(this\.compare\) patch\.compare = false;/.test(storeJs)
+    && /touch-action:\s*pan-y/.test(baseCss), '');
+  check('顶栏品牌仅保留「索创」，已移除传图/LUT 管理/作者副标题',
+    !/A7C 传图 · LUT 管理 · 作者 Evan/.test(html) && !/\.lut-brand p\s*\{/.test(read('app/src/main/assets/www/css/layout.css'))
+    && /<span class="lut-brand-mark">索创<\/span>\s*<h1>索创<\/h1>/.test(html), '');
+  const icon = fs.readFileSync(path.join(ROOT, 'app/src/main/res/mipmap-xxxhdpi/ic_launcher.png'));
+  check('应用图标已换为红色「索创」图标（192×192 PNG）',
+    icon.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+    && icon.readUInt32BE(16) === 192 && icon.readUInt32BE(20) === 192 && icon.length > 2000,
+    `bytes=${icon.length}`);
 
   check('SonyBleWake.java 已删除且 Java 不再引用 BLE 桥', !fs.existsSync(path.join(javaDir, 'SonyBleWake.java')) && !/SonyBleWake|bleWake|pendingBle|onBleWake|onBleLog/.test(main), '');
   check('Manifest 已移除蓝牙与精确定位权限，保留 Wi-Fi 连接权限',
@@ -37,21 +76,65 @@ function read(rel) { return fs.readFileSync(path.join(ROOT, rel), 'utf8'); }
     '');
   check('原生层记录连接频段并拼接到返回消息',
     /currentWifiFrequency/.test(main) && /bandLabel/.test(main) && /" · " \+ band/.test(main), '');
-  check('版本号统一为 0.3.0 / versionCode 12',
-    /versionCode="12"/.test(manifest) && /versionName="0\.3\.0"/.test(manifest)
-    && /id="app-version">v0\.3\.0</.test(html) && /version:\s*'0\.3\.0'/.test(config)
-    && /VersionName = '0\.3\.0'/.test(build) && /VersionCode = 12/.test(build), '');
+  check('版本号统一为 0.3.8 / versionCode 20',
+    /versionCode="20"/.test(manifest) && /versionName="0\.3\.8"/.test(manifest)
+    && /id="app-version">v0\.3\.8</.test(html) && /version:\s*'0\.3\.8'/.test(config)
+    && /VersionName = '0\.3\.8'/.test(build) && /VersionCode = 20/.test(build), '');
+  const dlnaJs = fs.readFileSync(path.join(ROOT, 'app/src/main/assets/www/js/core/dlna.js'), 'utf8');
+  check('DLNA 走机身原厂协议：X_GetPushRoot + ContentDirectory Browse，不再调用 X_GetContentList',
+    /XPushList:1#X_GetPushRoot/.test(dlnaJs) && /contentDirectoryBrowse\(/.test(dlnaJs)
+    && !/XPushList:1#X_GetContentList/.test(dlnaJs) && !/xGetContentList\(/.test(dlnaJs), '');
+  check('Browse 默认空 SortCriteria（A7C 真机兼容），按编号趋势从尾部倒读最新',
+    /<SortCriteria>\$\{escapeXml\(sort\)\}<\/SortCriteria>/.test(dlnaJs)
+    && /browseSort:\s*''/.test(config)
+    && /rawItemsLookAscending/.test(dlnaJs) && /mode=tail-first/.test(dlnaJs)
+    && /browse\.sort\.fallback/.test(dlnaJs)
+    && /tailStart\s*=\s*Math\.max\(0, total - actual\)/.test(dlnaJs), '');
+  const galleryJs = fs.readFileSync(path.join(ROOT, 'app/src/main/assets/www/js/components/lut-transfer-gallery.js'), 'utf8');
+  const compCss = fs.readFileSync(path.join(ROOT, 'app/src/main/assets/www/css/components.css'), 'utf8');
+  check('相机相册有日期二级菜单与正序/倒序切换',
+    /data-role="dateMenu"/.test(galleryJs) && /data-role="sortSeg"/.test(galleryJs)
+    && /data-sort="asc"/.test(galleryJs) && /data-sort="desc"/.test(galleryJs)
+    && /\.lut-gallery-datebar/.test(compCss), '');
+  check('相机相册支持点击放大预览：LRG/SM 大图、2×、上下张，勾选独立',
+    /data-act="preview"/.test(galleryJs) && /data-act="toggle"/.test(galleryJs)
+    && /class="lut-pick"/.test(galleryJs) && /fetchPreviewImage/.test(galleryJs)
+    && /previewUrl/.test(dlnaJs) && /function fetchPreviewImage/.test(dlnaJs)
+    && /\.lut-viewer-stage\.is-magnified/.test(compCss), '');
+  check('相机相册支持 JPG/RAW 独占格式筛选，并与日期/预览/全选联动',
+    /data-role="kindSeg"/.test(galleryJs) && /data-kind="all"/.test(galleryJs)
+    && /data-kind="jpg"/.test(galleryJs) && /data-kind="raw"/.test(galleryJs)
+    && /kind:\s*'all'/.test(dlnaJs) && /matchesKind\(/.test(dlnaJs)
+    && /hasRawEntry/.test(dlnaJs) && /hasJpgEntry/.test(dlnaJs)
+    && /rawName/.test(dlnaJs) && /data-format-mode/.test(galleryJs)
+    && /function matchesKind\(it, kind\)[\s\S]*?return typeof it\.hasRawEntry === 'boolean' \? it\.hasRawEntry : false;/.test(dlnaJs)
+    && !/anyListedRaw/.test(dlnaJs)
+    && /cardActionsHtml\(/.test(galleryJs) && /displayName\(/.test(galleryJs)
+    && /\.lut-gallery-kindrow/.test(compCss), '');
+  check('日期目录从根 Browse 返回即发布并增量同步，边读边列出全部日期与张数',
+    !/dateMenu\.innerHTML\s*=/.test(galleryJs) && /_syncDateOptions\(/.test(galleryJs)
+    && /knownDates/.test(dlnaJs) && /onDates/.test(dlnaJs) && /dates\.known/.test(dlnaJs)
+    && /childCount/.test(dlnaJs) && /dateCounts/.test(galleryJs + dlnaJs)
+    && /读取中…/.test(galleryJs), '');
+  check('选日期后只读该日期，未读日期由目录 childCount 直接显示张数',
+    /activeDateReader/.test(dlnaJs) && /onDateChange\(\)/.test(dlnaJs)
+    && /date\.start/.test(dlnaJs) && /date\.abort/.test(dlnaJs) && /date\.read\.start/.test(dlnaJs)
+    && /function walkDate\b|const walkDate\s*=/.test(dlnaJs) && /isAllowed\(/.test(dlnaJs)
+    && /doneDates/.test(dlnaJs) && /doneDates/.test(galleryJs) && /readingTarget/.test(galleryJs), '');
   check('构建脚本启用 d8 --release，并将 assets 以 zip level 9 压缩',
     /d8 --release/.test(build) && /compresslevel=9/.test(build) && !/-A \$assets/.test(build), '');
 
   // 监看源：flags=1 字节平面格式（无损）
   const magic = Buffer.from('ZVCRAW01');
   const header = (buf) => ({ w: buf.readUInt32LE(8), h: buf.readUInt32LE(12), flags: buf.readUInt32LE(16) });
-  for (const rel of ['app/src/main/assets/www/assets/monitor.raw', 'app/src/main/assets/www/assets/monitor_4k.raw']) {
+  for (const rel of ['app/src/main/assets/www/assets/monitor.raw', 'app/src/main/assets/www/assets/monitor_2k.raw']) {
     const b = fs.readFileSync(path.join(ROOT, rel));
     const h = header(b);
     const ok = b.subarray(0, 8).equals(magic) && h.flags === 1 && b.length === 20 + h.w * h.h * 3 * 2;
     check(`内置监看源 ${path.basename(rel)} 使用 flags=1 字节平面格式且大小正确`, ok, JSON.stringify(h));
+    if (rel.endsWith('monitor_2k.raw')) {
+      check('内置 2K 监看源为 2560×1440、16 位（保留精度）', h.w === 2560 && h.h === 1440 && h.flags === 1, `${h.w}×${h.h} flags=${h.flags} bytes=${b.length}`);
+    }
   }
 
   const { parseMonitorRaw } = await import('file:///' + path.join(ROOT, 'app/src/main/assets/www/js/core/monitor.js').replace(/\\/g, '/'));

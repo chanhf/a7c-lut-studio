@@ -10,7 +10,11 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.Matrix;
+import android.media.ExifInterface;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -100,6 +104,7 @@ public class MainActivity extends Activity {
     private static final int REQ_WIFI = 1004;
     private static final int REQ_UI_ZIP = 1006;
     private static final int MAX_PICK_BYTES = 8 * 1024 * 1024;
+    private static final int MAX_CUSTOM_IMAGE_SIDE = 1920; // 本地导入预览图不做文件大小限制：原生采样解码后缩到安全尺寸
     private static final int MAX_HTTP_BYTES = 4 * 1024 * 1024;
     private static final long MAX_UI_ZIP_BYTES = 32L * 1024 * 1024;
     private static final long MAX_UI_FILE_BYTES = 8L * 1024 * 1024;
@@ -1436,13 +1441,15 @@ public class MainActivity extends Activity {
             String error = "";
             try {
                 name = queryDisplayName(uri, kind);
-                InputStream in = getContentResolver().openInputStream(uri);
-                if (in == null) throw new IOException("无法打开所选文件");
                 byte[] bytes;
-                try {
-                    bytes = readLimited(in, MAX_PICK_BYTES);
-                } finally {
-                    try { in.close(); } catch (Throwable ignored) {}
+                if ("image".equals(kind)) {
+                    // 图片不做 8MB 文件大小限制：按需采样解码 + 处理 EXIF 方向 + 缩到安全尺寸再返回
+                    bytes = readImageForPreview(uri);
+                } else {
+                    try (InputStream in = getContentResolver().openInputStream(uri)) {
+                        if (in == null) throw new IOException("无法打开所选文件");
+                        bytes = readLimited(in, MAX_PICK_BYTES);
+                    }
                 }
                 b64 = Base64.encodeToString(bytes, Base64.NO_WRAP);
             } catch (Throwable t) {
@@ -1451,6 +1458,74 @@ public class MainActivity extends Activity {
             boolean ok = error.isEmpty();
             deliverPick(id, ok, name, b64, ok ? "" : error);
         });
+    }
+
+    /**
+     * 读取本地图片作为滤镜预览图：不限制原文件大小，按需采样解码避免 OOM，
+     * 应用 EXIF 方向并缩到 MAX_CUSTOM_IMAGE_SIDE 后返回 JPEG 字节（传回 JS 再自动压到本地可存大小）。
+     */
+    private byte[] readImageForPreview(Uri uri) throws IOException {
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            if (in == null) throw new IOException("无法打开所选图片");
+            BitmapFactory.decodeStream(in, null, bounds);
+        }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            throw new IOException("无法识别图片尺寸，请换一张 JPG / PNG / WebP");
+        }
+        int maxSide = Math.max(bounds.outWidth, bounds.outHeight);
+        int sample = 1;
+        while (maxSide / (sample * 2) >= MAX_CUSTOM_IMAGE_SIDE) sample *= 2;
+        BitmapFactory.Options opts = new BitmapFactory.Options();
+        opts.inSampleSize = sample;
+        opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        Bitmap bmp;
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            if (in == null) throw new IOException("无法打开所选图片");
+            bmp = BitmapFactory.decodeStream(in, null, opts);
+        }
+        if (bmp == null) throw new IOException("图片解码失败（文件可能损坏或格式不支持）");
+
+        int orientation = ExifInterface.ORIENTATION_NORMAL;
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            if (in != null) {
+                ExifInterface exif = new ExifInterface(in);
+                orientation = exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
+            }
+        } catch (Throwable ignored) {}
+        Matrix matrix = new Matrix();
+        switch (orientation) {
+            case ExifInterface.ORIENTATION_FLIP_HORIZONTAL: matrix.setScale(-1, 1); break;
+            case ExifInterface.ORIENTATION_ROTATE_180: matrix.setRotate(180); break;
+            case ExifInterface.ORIENTATION_FLIP_VERTICAL: matrix.setRotate(180); matrix.postScale(-1, 1); break;
+            case ExifInterface.ORIENTATION_TRANSPOSE: matrix.setRotate(90); matrix.postScale(-1, 1); break;
+            case ExifInterface.ORIENTATION_ROTATE_90: matrix.setRotate(90); break;
+            case ExifInterface.ORIENTATION_TRANSVERSE: matrix.setRotate(-90); matrix.postScale(-1, 1); break;
+            case ExifInterface.ORIENTATION_ROTATE_270: matrix.setRotate(-90); break;
+            default: break;
+        }
+        if (!matrix.isIdentity()) {
+            Bitmap transformed = Bitmap.createBitmap(bmp, 0, 0, bmp.getWidth(), bmp.getHeight(), matrix, true);
+            if (transformed != bmp) bmp.recycle();
+            bmp = transformed;
+        }
+        int w = bmp.getWidth();
+        int h = bmp.getHeight();
+        double scale = Math.min(1.0, (double) MAX_CUSTOM_IMAGE_SIDE / Math.max(w, h));
+        if (scale < 1.0) {
+            int nw = Math.max(1, (int) Math.round(w * scale));
+            int nh = Math.max(1, (int) Math.round(h * scale));
+            Bitmap scaled = Bitmap.createScaledBitmap(bmp, nw, nh, true);
+            if (scaled != bmp) bmp.recycle();
+            bmp = scaled;
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        bmp.compress(Bitmap.CompressFormat.JPEG, 92, out);
+        bmp.recycle();
+        byte[] data = out.toByteArray();
+        if (data.length == 0) throw new IOException("图片压缩失败");
+        return data;
     }
 
     private String queryDisplayName(Uri uri, String kind) {

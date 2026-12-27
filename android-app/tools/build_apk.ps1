@@ -5,8 +5,8 @@ param(
     [string]$Sdk = 'D:\dev\android-sdk',
     [string]$BuildTools = '36.0.0',
     [string]$Platform = 'android-36',
-    [string]$VersionName = '0.3.0',
-    [int]$VersionCode = 12,
+    [string]$VersionName = '0.3.8',
+    [int]$VersionCode = 20,
     [string]$PythonExe = 'python'
 )
 
@@ -15,9 +15,9 @@ $root = Split-Path -Parent $PSScriptRoot
 $app = Join-Path $root 'app\src\main'
 $res = Join-Path $app 'res'
 $assets = Join-Path $app 'assets'
-$raw4k = Join-Path $assets 'www\assets\monitor_4k.raw'
-if (-not (Test-Path -LiteralPath $raw4k)) {
-    Write-Host '[0/7] 未找到 monitor_4k.raw，尝试从 GitHub Release 下载...'
+$raw2k = Join-Path $assets 'www\assets\monitor_2k.raw'
+if (-not (Test-Path -LiteralPath $raw2k)) {
+    Write-Host '[0/7] 未找到 monitor_2k.raw，尝试从 GitHub Release 下载...'
     & (Join-Path $PSScriptRoot 'fetch_assets.ps1') -Version "v$VersionName"
 }
 $manifest = Join-Path $app 'AndroidManifest.xml'

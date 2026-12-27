@@ -20,7 +20,7 @@
 
 - **ZXing core 3.5.3**（`android-app/app/libs/zxing-core-3.5.3.jar`）：Apache License 2.0，版权归 ZXing Authors；用于相机二维码扫码页 `QrScanActivity`。
 - **Sony 固件运行库**（`libdl-2.11.2.so`、`libObj.so`、`libInfraFsys.so`、`libInfraDlnaControl.so` 等）：版权归 Sony Corporation，**不在本仓库中分发**；构建模组时需从用户自有相机固件中提取，仅用于个人互操作/研究。
-- **内置监看素材**：`monitor_4k.raw` / `monitor.jpg` 由用户提供/从自有 ARW 的 camera-linear 数据生成，版权归用户/原拍摄者。
+- **内置监看素材**：`monitor_2k.raw` / `monitor.raw` / `monitor.jpg` 由用户提供或从自有 ARW 的 camera-linear 数据生成，版权归用户/原拍摄者。
 
 ## 特别感谢
 

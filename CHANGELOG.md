@@ -1,5 +1,75 @@
 # 更新记录（CHANGELOG）
 
+## v0.3.8 更新（2026-12-28）
+
+- **放大预览页增加选择按钮**：相机相册全屏放大预览顶部栏新增「选择 / 已选 ✓」按钮（`data-role="viewerPick"`），点击即可选择/取消选择当前照片并保持预览打开；按钮状态与相册卡片勾选、底部「已选 N 张」和「下载所选」同步。
+- **切换照片同步**：放大预览内切换上一张/下一张时按钮自动反映当前照片的选择状态（已选为红色「已选 ✓」，未选为「选择」）；关闭预览后选择结果保留，可回相册直接批量下载。
+- **日志与测试**：新增组件日志 `transfer-gallery:preview.select`；新增 `ui_v038_check.cjs` 8/8；全量回归通过：`ui_v020` 57/57、`ui_v021` 16/16、`ui_v022` 16/16、`ui_v023` 16/16、`ui_v024` 22/22、`ui_v030` 28/28、`ui_v032` 11/11、`ui_v034` 17/17、`ui_v035` 23/23、`ui_v036` 22/22、`ui_v037_raw_filter` 7/7、`ui_v037_preview` 9/9、`ui_v038` 8/8、`preview_gl` 9/9、`dlna_unit`、`camera_link_unit`。
+- **版本/APK**：`0.3.8` / versionCode 20；`release/A7C-LUT-Studio-v0.3.8.apk`，12,877,171 B，SHA-256 `96e5a240fdaecd473c76cc75c06b1808a161007bc25413d4e606ca21cf0323aa`，`apksigner` v2/v3 通过，`aapt2` 确认 versionName 0.3.8 / versionCode 20 / 「索创」，APK 内确认含 `viewerPick` / `_toggleViewerPick` / `preview.select` / `.lut-viewer-pick`。
+
+## v0.3.7 更新（2026-12-28）
+
+- **选定日期后只读取该日期**：`js/core/dlna.js` 把原单一递归 `walk` 拆为 `walkStructure()`（只遍历根/`PushRoot`/`PhotoRoot`/`DateView` 等结构容器，遇到日期容器记录 `dateNodes`/`dateCounts` 后直接发布日期，不进入日期容器取照片）与 `walkDate()`（仅读取单个日期目录）。新增模块级 `activeDateReader`：日期切换时 `onDateChange()` 让旧日期在途请求被 `alive`/`isAllowed` 检查丢弃（记 `dlna:date.abort`），不 `pushItems`、不继续翻页；点选未读日期才发起 `Browse`（记 `dlna:date.read.start/read.end`），已读日期切回不重复请求；切回「全部日期」只补读剩余未读日期。首屏读取完成日志新增 `datesDone=x/y`。
+- **日期菜单直接显示张数**：`parseDidl` 已有的容器 `childCount` 经 `onDates(dates, counts)` 传给相册组件，`transferState.dateCounts` 记录日期→张数；未读日期也直接显示 `${childCount} 张`（不再先显示「读取中…」），已读完且 0 张显示 `0 张`；「全部日期（N 张）」在各日期尚未全部读完时按各日期已加载或已知张数求和即时显示。读取指定日期时提示「正在读取 YYYY-MM-DD 的照片…」。`resetTransferSession` / `connectCamera` 会重置 `dateCounts`、`doneDates`、`readingTarget` 与旧 reader。
+- **修复套用 LUT 后调整预览强度百分比无效**：
+  - `lut-preview.js` 的强度条 `input` 与 `change` 统一调用 `_onStrengthFromSlider()`，两个事件都直接读取滑块当前值（原 `change` 只重存旧 `store.strength`，在只派发 `change` 或拖动结束的事件序列下会丢掉最后一次强度变化）；`css/base.css` 的 `.lut-range` 加 `touch-action: pan-y`，避免 Android WebView 横向拖动被页面纵向滚动打断。
+  - WebGL 模式下 `_scheduleRender()` 直接调用 `_renderNow()`（内部 `_renderSeq` + rAF 合并帧），拖动时立即重绘，不再依赖会被连续 `input` 反复重置的防抖定时器；CPU 回退路径保留防抖并增加 240ms 最大等待，持续拖动也不会一直不刷新。
+  - 原图对比改为本次会话临时状态，`store.js` 不再从 localStorage 读取 `compare`（持久化也写空值）；调整强度、切换 Look、选择滤镜包、恢复 100% 时若处于原图对比会自动退出并重绘 Look，避免“对比中调强度/换 LUT 画面不变”的假象。
+  - 新增 `_forceNextRender` 防止强度变化被缓存键误判跳过；监听 `webglcontextlost` / `webglcontextrestored` 并在返回滤镜预览页时刷新或重载预览图；`change` 提交后新增 `preview:强度已应用` INFO 日志，记录最终强度、渲染耗时与渲染键，便于真机排查。
+- **修复 RAW 筛选把纯 JPG 照片筛出来**：`matchesKind()` 的 RAW 判断改为只认机身明确列出的 ARW 条目/资源（`hasRawEntry`），移除“当前批次没有任何显式 ARW 就回退按 `hasRaw` 判断”的兜底；`filteredTransferItems()` 不再把 `transferState.items` 传给筛选。v0.3.7 只读单个日期后，如果该日期是纯 JPG（没有 ARW 条目），此前所有 JPG 都因能猜出 ORG RAW 地址而被 RAW 筛选命中；现在纯 JPG 日期切 RAW 显示空状态与 `当前 RAW 0 张`，含 ARW 的日期只显示真正的 `.ARW`。`normalize.raw` 日志新增 `rawEntry` 数量。
+- **测试**：新增 `ui_v037_raw_filter_check.cjs` 7/7（`__MOCK_JPG_ONLY_DATE__`：选中纯 JPG 日期后列表只有 `DSC09836.JPG`；慢日期含 ARW 返回后仍被丢弃；切 RAW 不显示 JPG、空状态、`当前 RAW 0 张`；切 JPG 正常显示；再选含 ARW 日期 RAW 只显示 `DSC09837.ARW`）；`ui_v037_preview_check.cjs` 9/9（WebGL 2K 下 FL Look 100%→50%→0% 画布像素均变化、仅派发 `change` 也能更新强度与画面、对比开启时调强度自动关闭对比并重绘、对比开启时切换 Look 自动退出、移动端视口拖动强度条更新数值与画布、无脚本/控制台错误）；`dlna_unit` 更新断言 `matchesKind(p36, 'raw', [p36]) === false`；`ui_v030_check.cjs` 28/28（新增 RAW 筛选显式 ARW 与强度修复静态断言）、`ui_v035` 23/23、`ui_v036` 22/22、`ui_v020` 57/57、`ui_v021` 16/16、`ui_v022` 16/16、`ui_v023` 16/16、`ui_v024` 22/22、`ui_v032` 11/11、`ui_v034` 17/17、`preview_gl` 9/9、`dlna_unit`、`camera_link_unit` 全部通过。
+- **版本/APK**：`0.3.7` / versionCode 19；`release/A7C-LUT-Studio-v0.3.7.apk`，12,877,171 B，SHA-256 `7198d4c45a746fa064653adfcd0fb86eca0d7b99fd6d59faf508e1e0f976a0d0`，`apksigner` v2/v3 通过，`aapt2` 确认 versionName 0.3.7 / versionCode 19 / 「索创」，APK 内确认含 `activeDateReader` / `walkDate` / `dateCounts` / `doneDates` / `_onStrengthFromSlider` / `webglcontextlost` / `强度已应用` / 显式 `hasRawEntry` RAW 筛选。
+- **仍需真机验证**：真机 `childCount` 是目录条目数（JPG+ARW 可能是 2 条=1 张合并照片），未读时可能先显示 `2 张`、读完合并为 `1 张`；请装 APK 确认选日期只读该日期，以及拖动强度条画面即时变化。
+
+## v0.3.6 更新（2026-12-28）
+
+- **修复「还是不能只选 JPG 或 RAW」**：把格式筛选改为**独占格式视图**。选「JPG」时卡片名称显示 `.JPG`、只留 JPG 徽标与 JPG 下载按钮，并自动把批量下载格式切到 JPG（`下载所选（JPG）`）；选「RAW」时卡片名称显示 `.ARW`、只留 RAW 徽标与 RAW 下载按钮，并自动切到 RAW；全选/预览标题/副标题也随之只标对应格式。避免此前 RAW+JPG 同拍卡片在筛选后仍显示 `JPG+RAW` 双徽标、双按钮、以及“只看 RAW 却批量下载 JPG”。在单格式视图里改选「J+R」会自动回到全部视图。
+- **修复「日期还是不能直接显示，要读完才显示其他日期的」**：根目录 `Browse` 返回日期容器时通过 `onDates` 回调立即发布到 `transferState.knownDates`，日期下拉菜单立即列出全部日期（未读日期显示「读取中…」），不再等每个日期照片读完；已选中的未读日期待照片到达后自动显示，读取完成后数量就地补全，选项节点保持不重建。移除之前点击/聚焦下拉冻结更新 10 秒的 `_dateInteracting` 逻辑；发布节流增加尾随刷新，避免丢弃最后一批日期/照片。
+- **RAW 识别兜底**：`normalizeItems` 新增 `rawName`（优先真实 ARW 文件名）；`matchesKind` 优先按机身显式列出的 ARW 条目筛选，若整批条目都没有显式 ARW，则回退按 `hasRaw`（ORG 通道尝试）判断。
+- **测试**：新增 `ui_v036_check.cjs` 16/16（JPG/RAW 视图名称/徽标/按钮/批量下载格式/预览标题、切回 J+R；首批照片出现时日期下拉已列出全部 3 个日期、未读显示「读取中…」、先选未读日期待照片到达自动显示、选项节点引用不变、`dlna:dates.known` 日志）；`ui_v035` 22/22、`ui_v030` 26/26、`ui_v020` 57/57、`ui_v021` 16/16、`ui_v022` 16/16、`ui_v023` 16/16、`ui_v024` 22/22、`ui_v032` 11/11、`ui_v034` 17/17、`preview_gl` 9/9、`dlna_unit`、`camera_link_unit` 全部通过。
+- **版本/APK**：`0.3.6` / versionCode 18；`release/A7C-LUT-Studio-v0.3.6.apk`，12,873,075 B，SHA-256 `d0a272f15f30bfabc03bc86e77fe19911890510fed4e64d19e43fb31761921e6`，`apksigner` v2/v3 通过，`aapt2` 确认 versionName 0.3.6 / versionCode 18 / 「索创」，APK 内确认含 `knownDates` / `onDates` / `dates.known` / `rawName` / `matchesKind` / `displayName` / `cardActionsHtml` / `data-format-mode`，且已移除 `_dateInteracting` 与 `dateMenu.innerHTML` 重写。
+
+## v0.3.5 更新（2026-12-27）
+
+- **RAW / JPG 格式筛选**：相机相册工具栏新增「筛选：全部 / JPG / RAW」分段按钮；`transferState.view` 增加 `kind`（默认 `all`），`normalizeItems` 为每个合并条目记录 `hasRawEntry` / `hasJpgEntry`（机身明确列出的 ARW/JPG 条目），`filteredTransferItems` 按格式、日期、搜索、排序组合过滤。JPG 筛选排除仅 ARW 的条目，RAW 筛选排除仅 JPG 的条目，RAW+JPG 同拍条目同时命中两边；计数栏显示当前筛选结果（如 `共 4 张（当前 RAW 3 张）`）。
+- **筛选联动**：格式筛选与日期下拉、搜索、正序/倒序、全选（只选当前结果）、批量下载、缩略图放大预览（上下张仅在当前筛选结果内切换）全部联动；清空/换日期或格式无结果时给出空状态提示；重新连接相机时重置为「全部」。
+- **修复日期筛选失效**：真机边读边加载时，原 `_renderDateMenu()` 每次照片更新都重写 `<select>` 的 `innerHTML`，会打断 Android WebView 原生下拉并导致选择退回「全部日期」。现改为 `_syncDateOptions()` 增量同步：保留已有 `<option>` 节点、只更新数量文字并追加新日期；`pointerdown/touchstart/focus` 期间暂停更新，`change/blur` 后恢复；读取过程中不因日期列表暂时未补齐而把当前选择重置为全部；新增 `transfer-gallery:date` 组件日志记录选中日期与筛选数量。
+- **测试**：新增 `ui_v035_check.cjs` 22/22（JPG/RAW 筛选、日期+格式组合、筛选结果内预览上下张、全选仅作用于当前筛选、渐进读取中选日期后不被重置、option 节点引用保持、日期菜单补齐全部日期、日志记录）；`ui_v030_check.cjs` 26/26（新增格式筛选与日期增量同步静态断言）、`ui_v020` 57/57、`ui_v021` 16/16、`ui_v022` 16/16、`ui_v023` 16/16、`ui_v024` 22/22、`ui_v032` 11/11、`ui_v034` 17/17、`preview_gl` 9/9、`dlna_unit`、`camera_link_unit` 通过。
+- **版本/APK**：`0.3.5` / versionCode 17；`release/A7C-LUT-Studio-v0.3.5.apk`，12,873,075 B，SHA-256 `60813cd5e6986bfa5ced7da1ef965f32f54a874484aebd5669cdde61a7c2499e`，`apksigner` v2/v3 通过，`aapt2` 确认 versionName 0.3.5 / versionCode 17 / 「索创」，APK 内确认含 `data-role="kindSeg"`、`hasRawEntry` / `hasJpgEntry` / `matchesKind` 与 `_syncDateOptions`，且不再重写 `dateMenu.innerHTML`。
+
+## v0.3.4 更新（2026-12-27）
+
+- **相机相册点击放大预览**：点击缩略图打开全屏黑色预览层（标题区显示文件名、日期、JPG/RAW 标记）；`normalizeItems` 新增 `previewUrl`，优先使用机身 **LRG** 大图，没有 LRG 自动回退 **SM / TN**；真机 WebView 直连失败时通过原生 `fetchPreviewImage` 经 `httpRequest` 取回 dataURL，最后兜底已缓存缩略图。关闭按钮 / Esc / Android 返回键只关闭预览、不退出相册；修复全局 Esc 返回与预览关闭叠加导致多退一层的问题。
+- **预览交互**：点击图片切换 2× 放大 / 适应屏幕（放大后可滚动查看细节），底部支持上一张 / 下一张与页码，键盘 ←/→ 切换；打开预览时锁定背景滚动，切换照片重置倍率。
+- **多选改为右上角 ✓ 独立按钮**：点击缩略图只预览；右上角 ✓（26px 圆形按钮，`aria-pressed` 同步）用于多选/取消，全选与批量下载逻辑不变；相册面板说明同步更新。
+- **测试**：新增 `ui_v034_check.cjs` 17/17（点击缩略图不触发多选、LRG→SM 请求优先级、2× 放大/恢复、上下张、关闭按钮/Esc/返回键均留在相册、键盘 Enter/方向键、右上角勾选多选）；`ui_v030_check.cjs` 24/24（新增预览静态断言）、`ui_v020` 57/57、`ui_v021` 16/16、`ui_v022` 16/16、`ui_v023` 16/16、`ui_v024` 22/22、`ui_v032` 11/11、`preview_gl` 9/9、`dlna_unit`、`camera_link_unit` 通过。
+- **版本/APK**：`0.3.4` / versionCode 16；`release/A7C-LUT-Studio-v0.3.4.apk`，12,868,979 B，SHA-256 `0a21b5e3871230980076805f35b5c74b96e625d7973efa5b82742ca6cfaa2105`，`apksigner` v2/v3 通过，`aapt2` 确认 versionName 0.3.4 / versionCode 16 / 「索创」，APK 内确认含 `previewUrl` / `fetchPreviewImage` / viewer 模板与放大样式。
+
+## v0.3.3 更新（2026-12-27）
+
+- **修复 v0.3.2 真机「读取失败」**：v0.3.2 给所有 `Browse` 传了 `<SortCriteria>-dc:title</SortCriteria>`，但 A7C FW 2.03 真机不接受非空 SortCriteria，导致 `Browse` 失败。现改回与 v0.3.1 相同的空 `<SortCriteria></SortCriteria>`（真机已知可读）；若以后手动配置非空 `browseSort` 失败，自动记录 `browse.sort.fallback` 并退回空值重试。
+- **最新在前仍保留**：继续用首页 DSC 编号趋势判断升序，然后从 `TotalMatches - 实际单页条数` 向 0 尾部倒读（适配 A7C 单页最多 50 条），先显示最新 50 张，合并暂存最旧页时按 `id+title` 去重；日期目录仍按新到旧排序并先等最新日期第一页显示后再并发旧日期。
+- **测试**：`ui_v032_check.cjs` 11/11（A/B 两场景均验证 `SortCriteria` 为空、首条 `DSC10060.JPG`、`start=10` 尾部倒读、63 张无重复）；`ui_v030_check.cjs` 23/23、`ui_v020` 57/57、`ui_v021` 16/16、`ui_v022` 16/16、`ui_v023` 16/16、`ui_v024` 22/22、`preview_gl` 9/9、`dlna_unit`、`camera_link_unit` 通过。
+- **版本/APK**：`0.3.3` / versionCode 15；`release/A7C-LUT-Studio-v0.3.3.apk`，12,864,883 B，SHA-256 `378d6b1a12cb16203fb536095df8c1d4bd977d550e7a65469d514c56243f943f`，`apksigner` v2/v3 通过，`aapt2` 确认 versionName 0.3.3 / versionCode 15 / 「索创」，APK 内确认 `browseSort: ''` 与 `browse.sort.fallback` / `mode=tail-first`。
+
+## v0.3.2 更新（2026-12-27）
+
+- **修复「还是不能先读最新」**：对 A7C FW 2.03 `libInfraDlnaControl.so` 反汇编确认：`MdbBrowseImpl::GetObjectHandle` 会取 ContentDirectory `Browse` 的 `SortCriteria` 首字符，`+` → `SORT_ORDER=0`，`-` → `SORT_ORDER=1`（降序）；`ObjectList::Sort` 本身是空实现，排序由数据库查询的 `SORT_ORDER` 参数完成。旧版 `<SortCriteria></SortCriteria>` 为空等于升序（旧照片/小号在前），所以首页先返回最旧内容。现在所有 `Browse` 都带 `<SortCriteria>-dc:title</SortCriteria>`：日期目录标题是 `YYYY-MM-DD`，照片标题是 `DSCxxxxx`，降序即最新日期、最大编号在前。
+- **升序兜底：尾部倒读**：若机身某路径忽略 `SortCriteria`、单页仍按升序返回，先把首页 50 张（最旧）暂存不发布；通过标题编号趋势判定升序后，从 `TotalMatches - 实际单页条数` 开始向 0 倒着分页，先拿到末尾最新 50 张并显示，最后再合并暂存的最旧页并按 `id+title` 去重。适配 A7C 单次 Browse 实际最多回 50 条（请求 200 也会被机身截断）。
+- **日期目录优先级**：日期目录仍按 `YYYY-MM-DD` 倒序；并且**先等最新日期目录返回第一页并显示**，再并发读取其它旧日期，避免旧日期/小目录抢跑。
+- **测试**：新增 `ui_v032_check.cjs` 10/10（mock 模拟 A7C 根日期目录旧→新、单目录 60 张、单页上限 50 条；A 排序生效、B 强制忽略排序两种场景：首条均为最新 `DSC10060.JPG`，Browse 均带 `-dc:title`，排序生效先请求最新日期 `2026-12-21`，忽略排序从 `start=10` 倒读而非 `start=50`，最终 63 张无重复）；`ui_v030_check.cjs` 23/23、`ui_v020` 57/57、`ui_v021` 16/16、`ui_v022` 16/16、`ui_v023` 16/16、`ui_v024` 22/22、`preview_gl` 9/9、`dlna_unit`、`camera_link_unit` 通过。
+- **版本/APK**：`0.3.2` / versionCode 14；`release/A7C-LUT-Studio-v0.3.2.apk`，12,864,883 B，SHA-256 `fddaf64433cfdf113237f3a08916655a6571e1f6c9b950e1cc3c55aabe890ee9`，`apksigner` v2/v3 通过，`aapt2` 确认 versionName 0.3.2 / versionCode 14 / 「索创」，APK 内已含 `-dc:title` 与 `mode=tail-first` 兜底代码。
+- **仍需真机验证**：本机没有 Android 手机、也未连 A7C 热点；真机上 `SortCriteria=-dc:title` 的实际返回顺序、单页 50 条分页耗时需安装 APK 后看设置页日志中的 `browse.order` / `browse.cd`（含 `sort=-dc:title`）。
+
+## v0.3.1 更新（2026-12-27）
+
+- **相机相册日期二级菜单 + 正序/倒序**：原来顶部的横向日期 chip 换成「日期」下拉菜单（`全部日期（N 张）` + 每个日期及数量），旁边加「倒序 / 正序」分段按钮。默认倒序（最新日期、同日期编号大的在前），切正序后日期与文件名同时翻转；日期菜单选项随边读边显示自动补齐，当前选中的日期不存在时自动回到「全部日期」。`transferState.view` 新增 `sort` 字段，`getDates`/`filteredTransferItems` 支持排序。
+- **改用机身原厂传输协议**：查 A7C FW 2.03 固件 `share/network/dlna/XPlsDesc.xml` 确认 XPushList 只定义 `X_GetPushRoot / X_TransferStart / X_TransferEnd / X_TransferProgress`，并没有旧代码调用的 `X_GetContentList`（机身 `libInfraDlnaControl.so` 也无此 action）。新版流程为 `DmsDescPush.xml` → `X_TransferStart` → `X_GetPushRoot` 取本次传输根的 ObjectID（解析 `<ObjectID>`）→ 用 `ContentDirectory Browse` 递归查找 `PushRoot`/`PhotoRoot`/`Date`/日期目录；移除了 `X_GetContentList` 的无效 SOAP 请求；每页 `Browse` 请求从 100 提到 200（与原厂 Imaging Edge 一致）。
+- **加载速度优化**：① 日期目录按新到旧并发读取（`browseConcurrency=3`，同层多个日期目录并行），最新照片先出现；② 合并 `publish` 的归一化/更新节流为 120ms，避免并发回调时反复全量整理；③ 相册网格从每次 `innerHTML` 全量重建改为按 id 增量复用 DOM（`_cardMap` + 原地插入/重排），读取追加和切换排序/筛选时已有缩略图不重新加载，直连图片只请求一次；④ 原生桥回退缩略图并发从 6 提到 8。
+- **测试**：`ui_v020_check.cjs` 57/57（新增日期菜单/正倒序/原厂协议顺序断言：`X_TransferStart`→`X_GetPushRoot`→`Browse`，且不再出现 `X_GetContentList`）；`ui_v021_check.cjs` 16/16（渐进读取首张 246ms / 全部 1141ms，直连缩略图 3 次且增量渲染不重复请求）；`ui_v030_check.cjs` 22/22（新增原厂协议与日期菜单静态断言）；`ui_v022` 16/16、`ui_v023` 16/16、`ui_v024` 22/22、`preview_gl_check` 9/9、`dlna_unit.mjs`、`camera_link_unit.mjs` 全部通过。
+- **版本/APK**：`0.3.1` / versionCode 13；`release/A7C-LUT-Studio-v0.3.1.apk`，12,864,883 B，SHA-256 `9076906afcd495b9c12d4bd33846d51ef90d6af8330978c6a46da2b8900fc840`，`apksigner` v2/v3 通过，`aapt2` 确认 versionName 0.3.1 / versionCode 13 / 「索创」；APK 内确认含 `X_GetPushRoot`、日期二级菜单与正倒序代码，无 `X_GetContentList` action。
+- **仍需真机验证**：本机没有 Android 手机，也无法直接连到相机热点，所以 `X_GetPushRoot` 返回的实际 ObjectID、ContentDirectory 实际目录层级（`PushRoot`/`PhotoRoot`/`Date`/日期）与 A7C 上并发 3 路读取/200 条分页的表现，需安装 APK 连 A7C 看一下；若 `X_GetPushRoot` 不可用会自动回退 `PushRoot`→`PhotoRoot`→`0`。
+
 ## v0.3.0 更新（2026-12-26）
 
 - **移除蓝牙唤醒**：删除 `SonyBleWake.java`、`MainActivity` 的 `bleWake()` 桥/蓝牙权限请求/`onDestroy` 蓝牙清理、前端 `bridge.js`/`camera_link.js` 的 BLE 事件与按钮；连接页移除蓝牙按钮和 BLE 日志监听。Manifest 去掉 `BLUETOOTH`、`BLUETOOTH_ADMIN`、`BLUETOOTH_SCAN`、`BLUETOOTH_CONNECT`、`ACCESS_FINE_LOCATION`、`bluetooth_le` 特性，保留 Wi‑Fi/NFC/相机/网络权限。读到无凭据的 FeliCa 相机标签时改为提示改用二维码或手动连接，不再尝试蓝牙。
@@ -8,11 +78,17 @@
   - API 31–33：`setBand(ScanResult.WIFI_BAND_5_GHZ)` 严格只匹配 5GHz，`onUnavailable` 时自动回退不限频段重试（严格请求超时 15 秒，普通请求 40 秒）；
   - Android 11 及以下无频段参数，交给系统；
   - 连接成功后读 `NetworkCapabilities.getTransportInfo()` / `WifiManager.getConnectionInfo()` 的频率，日志与提示显示 `5GHz` / `2.4GHz`。
-- **APK 优化（无损）**：`ZVCRAW01` 新增 `flags=1` 字节平面格式（20 字节头后先全部样本高字节、再低字节），`monitor_4k.raw`（49,766,420 B）与 `monitor.raw`（924,500 B）均已转换，`monitor.js`/`renderer_gl.js` 同时支持 flags 0/1；构建脚本改为 `aapt2` 不直接打 assets，Python 以 `ZIP_DEFLATED, level=9` 合入所有 assets 与 `classes.dex`，`d8 --release`。
-- **体积**：APK `27,438,451 B`（v0.2.9 为 `34,622,835 B`，减少 `7,184,384 B`，约 **20.7%**）；`monitor_4k.raw` 压缩后约 26.4 MB（原约 33.4 MB）。
-- **版本/交付物**：`0.3.0` / versionCode 12；`A7C-LUT-Studio-v0.3.0.apk` SHA-256 `8547aa95640c2f0b28a6079eccc711dbfdf33b785cadf2a8831970112d9943fd`；`Suochuang-UI-editable-v0.3.0.zip` 771,984 B，SHA-256 `360cbd2f0920062a153707109ff92de00a2fc00a8a7879bc700e4b1dae1b6166`；`monitor_4k.raw` 新 SHA-256 `84ba281be9357f61ff06ea3e7e1fc85c49abc8dec92135a0cee4595431c7c191`；`monitor.raw` 新 SHA-256 `5ea5ff766841f72d403a23a99713cc5dc3d5beb5f6a4898af98f9bbb7b7f520a`。
-- **测试**：新增 `ui_v030_check.cjs` 11/11 通过（BLE 清理、5GHz API、版本、d8 --release / zip level9、内置监看源 flags=1、flags0/1 解码一致）；`ui_v029` 8/8、`ui_v024` 22/22、`ui_v023` 16/16、`ui_v022` 15/15、`ui_v021` 16/16、`ui_v020` 52/52、`camera_link_unit`、`dlna_unit` 全部通过；`aapt2` 权限清单无蓝牙/定位；`apksigner` v2/v3 通过。
-- **仍需真机验证**：v0.3.0 覆盖安装/启动、5GHz 优先与 2.4GHz 回退实际行为（本机无 Android 设备）；App 内 UI zip 导入与 NFC 连接仍待真机确认。
+- **滤镜预览：4K → 2K 16 位**：内置源换成 `monitor_2k.raw`（2560×1440，`ZVCRAW01 flags=1` 字节平面无损格式，22,118,420 B，SHA-256 `b2b90ed4159c830996735bcaabab0e970d403365089d69c5b26c040f3f41d3d5`）；`monitor.js`/`renderer_gl.js` 同时支持 flags 0/1；保留 480p `monitor.raw` 作为回退源；界面统一改名「滤镜预览」，文案改为「预览图」。
+- **本地导入预览图不限大小**：`MainActivity.readImageForPreview(Uri)` 先用 `inJustDecodeBounds` 取尺寸，按需 `inSampleSize` 采样、读取 EXIF 方向旋转/翻转，并缩到最长边 ≤1920 后以 JPEG 92 质量回传（避免大图 OOM）；前端 `preprocessMonitorImage` 改为最多 8 轮渐进降质/缩边，不再因「图片压缩后仍偏大」直接报错；`.bin` 文件读取仍保留 8 MB 限制。
+- **修复「原图对比」点击无变化**：`lut-preview.js` 的渲染缓存键此前只包含 Look/强度/网格，未包含 `store.compare`，点击对比时 key 相同被提前 return 跳过重绘；已把对比状态加入 key（`compare ? 'c' : 'v'`），并新增像素级回归 `test/preview_gl_check.cjs` 验证对比/强度切换都会改变画布。
+- **图标与顶栏精简**：App 图标换成红底白字「索创」（参考 Imaging Edge Mobile 的红色风格，192×192 `mipmap-xxxhdpi/ic_launcher.png`）；顶栏「索创」下方移除「A7C 传图 · LUT 管理 · 作者 Evan」副标题及对应 CSS，作者信息保留在设置页「关于」。
+- **页面配色统一为图标红**：`tokens.css` 主强调色改为 `#e31837` / 亮红 `#ff5a70` / 白字，CSS 里残留的金色 `rgba(243,181,68,…)`、`#d99a2b`、`#fff6e0` 与青色 `rgba(76,201,192,…)`、`#9be8e2` 全部替换为红/粉系；保留成功/警告语义色。
+- **滤镜预览点击放大**：点击预览图打开全屏放大层（默认适应屏幕）；放大层内再点图片切换 2×（可横向/纵向滚动），点右上角 ✕ 或按 Esc 退出；切换页面自动收起并解除背景滚动锁。
+- **设置页精简**：设置页隐藏全局「索创」顶栏与 tab 栏（保留「‹ 返回 设置」）；移除「界面修改包（免安卓环境）」卡片及前端入口；致谢恢复为最初单段文案（王总、郑星星儿、cmsang、a7c 交流群开发者们）。
+- **APK 优化（无损）**：构建脚本改为 `aapt2` 不直接打 assets，Python 以 `ZIP_DEFLATED, level=9` 合入所有 assets 与 `classes.dex`，`d8 --release`；`monitor_2k.raw` 压缩后约 11.8 MB。
+- **体积/交付物**：APK `12,864,883 B`（4K 版 27,438,451 B，v0.2.9 为 34,622,835 B，相对 v0.2.9 约 -62.8%），SHA-256 `9b36469f530440f69c345541e6bc8464e7f5d6913522b077d5dc2cb23667da6b`；`monitor_2k.raw` 22,118,420 B，SHA-256 `b2b90ed4159c830996735bcaabab0e970d403365089d69c5b26c040f3f41d3d5`；`monitor.raw` 924,500 B，SHA-256 `5ea5ff766841f72d403a23a99713cc5dc3d5beb5f6a4898af98f9bbb7b7f520a`；版本 `0.3.0` / versionCode 12。本轮只重建 APK，未重新生成 UI 修改包。
+- **测试**：`ui_v030_check.cjs` 20/20（红色主题、设置页精简、放大静态断言、原图对比缓存键、顶栏精简、新图标、BLE 清理、5GHz API、版本、d8/zip9、2K flags=1 解码）；`preview_gl_check.cjs` 9/9（2K WebGL 预览、原图对比/强度像素变化、点击放大/2×/关闭/Esc）；`ui_v024` 22/22、`ui_v022` 16/16、`ui_v020` 54/54、`ui_v021` 16/16、`ui_v023` 16/16、`camera_link_unit`、`dlna_unit` 通过（`ui_v029` 界面修改包回归随入口移除删除）；`apksigner` v2/v3 通过。
+- **仍需真机验证**：v0.3.0 覆盖安装/图标显示、红色主题与设置页无顶栏效果、预览点击放大/2× 手势、5GHz 优先与 2.4GHz 回退实际行为、大图导入预览（本机无 Android 设备）。
 
 ## v0.2.9 更新（2026-12-26）
 

@@ -4,7 +4,6 @@ import { store } from '../core/store.js';
 import { resolveLibraryUrls, fetchLibraryIndex } from '../core/library.js';
 import { cameraApi, cameraErrorText } from '../core/camera_api.js';
 import { getTransferConfig, saveTransferConfig, testTransferConnection } from '../core/dlna.js';
-import { hasUiOverlayBridge, pickUiZip, clearUiOverlay, uiOverlayStatus } from '../core/bridge.js';
 import { logInfo, logError } from '../core/logger.js';
 import { esc, toast, errText } from './ui.js';
 
@@ -19,9 +18,7 @@ export class LutSettings extends HTMLElement {
     if (this._inited) return;
     this._inited = true;
     this._testing = false;
-    this._busy = { lib: false, cam: false, dlna: false, ui: false };
-    this._clearArmed = false;
-    this._clearTimer = null;
+    this._busy = { lib: false, cam: false, dlna: false };
 
     this.innerHTML = `
       <div class="lut-settings-stack">
@@ -98,22 +95,6 @@ export class LutSettings extends HTMLElement {
           <p class="lut-hint">下载文件保存在手机「下载/A7CLUT」目录（Android 10 以下为 App 专属下载目录）。</p>
         </section>
 
-        <section class="lut-card">
-          <header class="lut-card-head">
-            <div>
-              <h2 class="lut-card-title">界面修改包（免安卓环境）</h2>
-              <p class="lut-card-sub">改 HTML/CSS/JS 后压成 zip 导入，无需重新打包 APK；可随时清除恢复内置界面</p>
-            </div>
-          </header>
-          <p class="lut-hint" data-role="uiStatus">正在检查界面覆盖…</p>
-          <div class="lut-row lut-row-wrap">
-            <button type="button" class="lut-btn teal small" data-role="uiImport">导入 UI 修改包 (.zip)</button>
-            <button type="button" class="lut-btn small" data-role="uiClear">清除界面覆盖</button>
-          </div>
-          <div class="lut-notice" data-role="uiNotice" hidden></div>
-          <p class="lut-hint">zip 根目录需有 index.html（把 www 里的文件直接压缩）；解压后自动写入 App 外部界面目录并重载。</p>
-        </section>
-
         <section class="lut-card lut-about">
           <p class="lut-hint"><b>${esc(LutConfig.appName)} v${esc(LutConfig.version)} · 作者：Evan</b></p>
           <p class="lut-hint">界面组件在 <span class="lut-mono">js/components/</span>，参数在 <span class="lut-mono">js/config.js</span> 与 <span class="lut-mono">css/tokens.css</span>；完整组件调用日志见下方。</p>
@@ -127,7 +108,6 @@ export class LutSettings extends HTMLElement {
             </div>
           </header>
           <p class="lut-thanks-text">王总、郑星星儿、cmsang，以及 a7c 交流群开发者们，感谢他们夜以继日的开发和测试。</p>
-          <p class="lut-thanks-text">上游开源致谢：edwardvon（a7c_custom_lut / a7c_lut_studio）、kalicyh（ImagingEdge-Next）、Zephyr73（SonyCompanion）、nolan2628（ZVE10-Plugin）及所有上游作者。</p>
         </section>
       </div>
     `;
@@ -150,14 +130,9 @@ export class LutSettings extends HTMLElement {
       dlSave: this.querySelector('[data-role="dlSave"]'),
       dlTest: this.querySelector('[data-role="dlTest"]'),
       dlNotice: this.querySelector('[data-role="dlNotice"]'),
-      uiStatus: this.querySelector('[data-role="uiStatus"]'),
-      uiImport: this.querySelector('[data-role="uiImport"]'),
-      uiClear: this.querySelector('[data-role="uiClear"]'),
-      uiNotice: this.querySelector('[data-role="uiNotice"]'),
     };
 
     this._fillFromStore();
-    this._fillUiStatus();
     this._els.defaultText.textContent = LutConfig.defaultLibraryUrl;
 
     this._els.save.addEventListener('click', () => this._saveLibrary(this._els.url.value));
@@ -177,8 +152,6 @@ export class LutSettings extends HTMLElement {
     });
     this._els.dlSave.addEventListener('click', () => this._saveDlna(true));
     this._els.dlTest.addEventListener('click', () => this._testDlna());
-    this._els.uiImport.addEventListener('click', () => this._importUi());
-    this._els.uiClear.addEventListener('click', () => this._clearUi());
 
     this._unsub = store.subscribe((_s, detail) => {
       if (detail && 'libraryUrl' in detail) this._els.url.value = store.libraryUrl || '';
@@ -215,91 +188,6 @@ export class LutSettings extends HTMLElement {
     el.hidden = false;
     el.className = `lut-notice ${kind}`.trim();
     el.textContent = text;
-  }
-
-  _fillUiStatus() {
-    const st = uiOverlayStatus();
-    if (!this._els.uiStatus) return;
-    if (st.files > 0) {
-      const kb = Math.max(1, Math.round(st.bytes / 1024));
-      this._els.uiStatus.textContent = `当前使用外部界面覆盖：${st.files} 个文件 · ${kb} KB；点「清除界面覆盖」可恢复 APK 内置界面。`;
-    } else {
-      this._els.uiStatus.textContent = hasUiOverlayBridge()
-        ? '当前使用 APK 内置界面；导入 zip 修改包后自动重载生效。'
-        : '当前为桌面预览模式（无 Android 桥）；直接修改 www 文件后刷新页面即可预览。';
-    }
-  }
-
-  async _importUi() {
-    if (this._busy.ui) return;
-    if (!hasUiOverlayBridge()) {
-      this._setNotice(this._els.uiNotice, 'bad', '需在 Android App 内导入；桌面浏览器可直接改文件刷新预览');
-      return;
-    }
-    this._busy.ui = true;
-    this._els.uiImport.disabled = true;
-    this._setNotice(this._els.uiNotice, '', '');
-    logInfo('settings', '选择 UI 修改包');
-    try {
-      const r = await pickUiZip();
-      if (!r) {
-        logInfo('settings', '取消导入 UI 修改包');
-        return;
-      }
-      if (!r.ok) {
-        this._setNotice(this._els.uiNotice, 'bad', `导入失败：${r.error || '未知错误'}`);
-        logError('settings', '导入 UI 修改包失败', r.error || '未知错误');
-        return;
-      }
-      this._setNotice(this._els.uiNotice, 'ok', `已导入 ${r.count} 个文件，正在重载界面…`);
-      logInfo('settings', '导入 UI 修改包成功', `${r.count} 个文件`);
-      toast('界面已更新，正在重载…', 'ok');
-      setTimeout(() => { try { location.reload(); } catch (_) {} }, 700);
-    } catch (e) {
-      this._setNotice(this._els.uiNotice, 'bad', `导入失败：${errText(e)}`);
-      logError('settings', '导入 UI 修改包异常', errText(e));
-    } finally {
-      this._busy.ui = false;
-      if (this._els.uiImport) this._els.uiImport.disabled = false;
-    }
-  }
-
-  async _clearUi() {
-    if (this._busy.ui) return;
-    if (!hasUiOverlayBridge()) {
-      this._setNotice(this._els.uiNotice, 'bad', '当前环境没有外部界面覆盖可清除');
-      return;
-    }
-    if (!this._clearArmed) {
-      this._clearArmed = true;
-      this._els.uiClear.textContent = '再点一次确认清除';
-      clearTimeout(this._clearTimer);
-      this._clearTimer = setTimeout(() => {
-        this._clearArmed = false;
-        if (this._els.uiClear) this._els.uiClear.textContent = '清除界面覆盖';
-      }, 3000);
-      return;
-    }
-    this._clearArmed = false;
-    clearTimeout(this._clearTimer);
-    this._els.uiClear.textContent = '清除界面覆盖';
-    this._busy.ui = true;
-    this._els.uiClear.disabled = true;
-    this._setNotice(this._els.uiNotice, '', '');
-    try {
-      const r = await clearUiOverlay();
-      if (!r.ok) {
-        this._setNotice(this._els.uiNotice, 'bad', `清除失败：${r.error || '未知错误'}`);
-        logError('settings', '清除界面覆盖失败', r.error || '未知错误');
-        return;
-      }
-      this._setNotice(this._els.uiNotice, 'ok', '已清除外部界面覆盖，正在重载…');
-      logInfo('settings', '清除界面覆盖成功');
-      setTimeout(() => { try { location.reload(); } catch (_) {} }, 500);
-    } finally {
-      this._busy.ui = false;
-      if (this._els.uiClear) this._els.uiClear.disabled = false;
-    }
   }
 
   // ---------------- 在线滤镜库 ----------------

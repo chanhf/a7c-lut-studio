@@ -147,7 +147,7 @@ async function endSession(page) {
       const g = document.querySelector('lut-transfer-gallery');
       return {
         names: [...g.querySelectorAll('.lut-photo-name')].map((e) => e.textContent.trim()),
-        chips: [...g.querySelectorAll('.lut-chip')].map((e) => e.textContent.trim()),
+        dates: [...g.querySelectorAll('[data-role="dateMenu"] option')].map((e) => e.textContent.trim()),
         refreshText: g.querySelector('[data-role="refresh"]')?.textContent.trim(),
       };
     });
@@ -169,7 +169,7 @@ async function endSession(page) {
         bridgeThumbs,
       };
     });
-    check('缩略图走 WebView 直连（不经过 base64 桥）', directHits.length >= 3 && directInfo.loaded === 3 && directInfo.placeholders === 0 && directInfo.bridgeThumbs === 0, JSON.stringify({ directHits: directHits.length, ...directInfo }));
+    check('缩略图走 WebView 直连且增量渲染不重复请求', directHits.length === 3 && directInfo.loaded === 3 && directInfo.placeholders === 0 && directInfo.bridgeThumbs === 0, JSON.stringify({ directHits: directHits.length, ...directInfo }));
     check('A 场景无 pageerror / console.error', errors.length === 0, errors.join(' | '));
     await context.close();
   }

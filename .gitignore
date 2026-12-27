@@ -10,8 +10,16 @@ node_modules/
 .DS_Store
 Thumbs.db
 
-# 由 Release 发布的大体积 4K 监看源（构建前运行 tools/fetch_assets.ps1 下载）
+# 由 Release 发布的大体积监看源（构建前运行 tools/fetch_assets.ps1 下载）
 android-app/app/src/main/assets/www/assets/monitor_4k.raw
+android-app/app/src/main/assets/www/assets/monitor_2k.raw
+
+# 本地构建与测试生成物
+android-app/build/
+android-app/release/
+android-app/test/edge_profile/
+android-app/test/*.npy
+android-app/test/*.f32
 
 # 本地固件（不随仓库分发）
 camera-module/fw/

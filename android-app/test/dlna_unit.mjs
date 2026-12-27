@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { __test__ } from '../app/src/main/assets/www/js/core/dlna.js';
 
 // 说明：parseDidl / parseSoapEnvelope 依赖浏览器 DOMParser，放在 ui_v020_check.cjs 页面内验证。
-const { makeOrgUrl, encodeDlnaProto, classifyRes, fileStem, isDateContainer, normalizeItems } = __test__;
+const { makeOrgUrl, encodeDlnaProto, classifyRes, fileStem, isDateContainer, normalizeItems, matchesKind } = __test__;
 
 // 1. encodeDlnaProto 与旧 dlna_web.py enc_proto 一致（特殊字符编码后还原一致）
 const proto = 'http-get:*:image/jpeg:DLNA.ORG_PN=NONE';
@@ -55,6 +55,29 @@ assert.equal(p36.rawDerived, true);
 assert.equal(p36.rawUrl.split('?')[0], 'http://192.168.122.1:64321/ORG_DSC09836.ARW');
 assert.ok(decodeURIComponent(p36.rawUrl).includes('!3!http-get:*:image/jpeg:DLNA.ORG_PN=NONE'), p36.rawUrl);
 assert.equal(p37.rawDerived, false);
+assert.equal(p37.hasRawEntry, true, 'DSC09837 机身明确带 ARW 条目');
+assert.equal(p37.hasJpgEntry, true, 'DSC09837 机身明确带 JPG 条目');
+assert.equal(p37.rawName, 'DSC09837.ARW', 'RAW 视图名称使用 .ARW');
+const defaultThree = [p37, p36];
+assert.equal(p36.hasRawEntry, false, 'DSC09836 仅 JPG，不应被 RAW 筛选命中');
+assert.equal(p36.hasJpgEntry, true, 'DSC09836 应被 JPG 筛选命中');
+assert.equal(matchesKind(p37, 'raw', defaultThree), true);
+assert.equal(matchesKind(p37, 'jpg', defaultThree), true);
+assert.equal(matchesKind(p36, 'raw', defaultThree), false);
+assert.equal(matchesKind(p36, 'jpg', defaultThree), true);
+// RAW 筛选必须只认机身明确列出的 ARW 条目/资源；仅 JPG 照片即使能猜 ORG 地址也不能混进 RAW
+assert.equal(matchesKind(p36, 'raw'), false);
+assert.equal(matchesKind(p36, 'raw', [p36]), false, '单独一个 JPG 日期也不能被 RAW 筛选命中');
+assert.equal(matchesKind(p37, 'raw'), true);
+
+// 仅 ARW 条目：RAW 筛选命中，JPG 筛选不命中
+const arwOnly = normalizeItems([
+  { title: 'DSC00002.ARW', date: '2026-12-02', res: [{ url: 'http://x/TN_DSC00002.ARW?!8!x', protocolInfo: 'http-get:*:image/jpeg:DLNA.ORG_PN=JPEG_TN', resolution: '160x106', size: 10 }] },
+])[0];
+assert.equal(arwOnly.hasRawEntry, true);
+assert.equal(arwOnly.hasJpgEntry, false);
+assert.equal(matchesKind(arwOnly, 'raw', [arwOnly]), true);
+assert.equal(matchesKind(arwOnly, 'jpg', [arwOnly]), false);
 
 // 7. 旧格式：ARW 资源挂在 JPG item 下（url 里带 .ARW）
 const items2 = normalizeItems([

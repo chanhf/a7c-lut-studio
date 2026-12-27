@@ -19,10 +19,10 @@ New-Item -ItemType Directory -Force -Path $build, $release | Out-Null
 if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
 
-# 复制 www：4K 监看 raw 49MB 体积过大，不放进可编辑包（App 内覆盖时仍会使用 APK 内置资源；本地预览会回退 480p monitor.raw）
+# 复制 www：2K 监看 raw 22MB 体积过大，不放进可编辑包（App 内覆盖时仍会使用 APK 内置资源；本地预览会回退 480p monitor.raw）
 Get-ChildItem -LiteralPath $www -Recurse -File | ForEach-Object {
     $rel = $_.FullName.Substring($www.Length + 1)
-    if ($rel -ieq 'assets\monitor_4k.raw' -or $rel -ieq 'assets/monitor_4k.raw') { return }
+    if ($rel -ieq 'assets\monitor_2k.raw' -or $rel -ieq 'assets/monitor_2k.raw') { return }
     $dest = Join-Path $stage $rel
     $dir = Split-Path -Parent $dest
     if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }

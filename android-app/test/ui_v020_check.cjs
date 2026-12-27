@@ -1,4 +1,4 @@
-// v0.2.0 UI 回归：两页四宫格 / 右上角设置 / 4K 预览 / 传输到相机 / DLNA 相册与批量下载 / 相机 LUT 删除确认
+// v0.2.0 UI 回归：两页四宫格 / 右上角设置 / 2K 预览 / 传输到相机 / DLNA 相册与批量下载 / 相机 LUT 删除确认
 // 运行：node test/ui_v020_check.cjs
 const { chromium } = require('C:/Users/ccchf/AppData/Local/Doubao/User Data/Profile 2/.doubao/agent_mode/workspace/ui_test_runner/node_modules/playwright-core');
 const http = require('http');
@@ -91,7 +91,7 @@ async function launchPage(browser, viewport) {
   });
   check('DIDL-Lite / SOAP Result 解析正确', xmlInfo.nr === 2 && xmlInfo.tm === 5 && xmlInfo.containers === 1 && xmlInfo.cTitle === '2026-12-20' && xmlInfo.items === 2 && xmlInfo.firstTitle === 'DSC09837.JPG' && xmlInfo.firstRes.resolution === '160x106' && xmlInfo.firstRes.size === 5000 && xmlInfo.directItems === 2 && xmlInfo.directContainers === 1 && xmlInfo.fragItems === 1, JSON.stringify(xmlInfo));
 
-  // 2. LUT 管理页四宫格 + 4K 预览
+  // 2. LUT 管理页四宫格 + 2K 预览
   await page.click('.lut-tab[data-tab="lut"]');
   await page.waitForTimeout(120);
   info = await page.evaluate(() => ({
@@ -99,12 +99,12 @@ async function launchPage(browser, viewport) {
     tiles: [...document.querySelectorAll('[data-page="lut"] .lut-tile-title')].map((e) => e.textContent.trim()),
   }));
   check('切换到「LUT 管理」页', info.activeTab === 'LUT 管理');
-  check('LUT 页四宫格入口文案', info.tiles.join('|') === '监看预览|本地滤镜包|在线滤镜库|相机 LUT', info.tiles.join('|'));
+  check('LUT 页四宫格入口文案', info.tiles.join('|') === '滤镜预览|本地滤镜包|在线滤镜库|相机 LUT', info.tiles.join('|'));
 
   await page.click('[data-page="lut"] [data-open="preview"]');
   await page.waitForFunction(() => {
     const p = document.querySelector('lut-preview');
-    return p && p._hasDrawn && p._mode === 'linear_gl' && p.querySelector('[data-role="source"]')?.textContent.includes('3840×2160');
+    return p && p._hasDrawn && p._mode === 'linear_gl' && p.querySelector('[data-role="source"]')?.textContent.includes('2560×1440');
   }, { timeout: 60000 });
   info = await page.evaluate(() => {
     const p = document.querySelector('lut-preview');
@@ -117,8 +117,8 @@ async function launchPage(browser, viewport) {
       packs: [...p.querySelectorAll('[data-role="pack"] option')].map((o) => ({ v: o.value, t: o.textContent })),
     };
   });
-  check('打开监看预览二级页', info.sub === '监看预览' && info.gridHidden === true, info.sub);
-  check('4K camera-linear WebGL 生效', info.mode === 'linear_gl' && info.source.includes('3840×2160'), `${info.mode} · ${info.source}`);
+  check('打开滤镜预览二级页', info.sub === '滤镜预览' && info.gridHidden === true, info.sub);
+  check('2K camera-linear WebGL 生效', info.mode === 'linear_gl' && info.source.includes('2560×1440'), `${info.mode} · ${info.source}`);
   check('内置滤镜包可用', info.packs.length >= 1, `${info.packs.length} 个：${info.packs.map((p) => p.t).join(', ')}`);
   await page.screenshot({ path: path.join(TEST_DIR, 'ui_v020_preview.png'), fullPage: true });
 
@@ -176,9 +176,14 @@ async function launchPage(browser, viewport) {
     return {
       sub: document.querySelector('[data-page="transfer"] [data-subtitle]')?.textContent.trim(),
       cards,
-      chips: [...g.querySelectorAll('.lut-date-chips .lut-chip')].map((c) => c.textContent.trim()),
+      dates: [...g.querySelectorAll('[data-role="dateMenu"] option')].map((o) => o.textContent.trim()),
+      dateValue: g.querySelector('[data-role="dateMenu"]')?.value,
+      sortOn: g.querySelector('[data-role="sortSeg"] button.on')?.dataset.sort,
       bridge: {
-        transferStart: window.__mockLog.some((x) => x.kind === 'http' && x.url.includes('XPushList') && x.method === 'POST'),
+        transferStart: window.__mockLog.some((x) => x.kind === 'soap' && x.action === 'X_TransferStart'),
+        pushRoot: window.__mockLog.some((x) => x.kind === 'soap' && x.action === 'X_GetPushRoot'),
+        bogusContentList: window.__mockLog.some((x) => x.kind === 'soap' && x.action === 'X_GetContentList'),
+        browse: window.__mockLog.some((x) => x.kind === 'soap' && x.action === 'Browse'),
         thumbs: window.__mockLog.filter((x) => x.kind === 'http-result' && /:64321\/(TN|SM)_/.test(x.url)).length,
       },
     };
@@ -188,19 +193,20 @@ async function launchPage(browser, viewport) {
   check('JPG/RAW 徽标识别正确（未单列 RAW 的照片也可按 ORG 通道尝试）', info.cards.every((c) => c.badges.join('+') === 'JPG+RAW'), info.cards.map((c) => c.badges.join('+')).join(' | '));
   check('所有照片卡片 RAW/JPG 按钮都可用', info.cards.every((c) => c.rawDisabled === false && c.jpgDisabled === false), JSON.stringify(info.cards.map((c) => [c.name, c.jpgDisabled, c.rawDisabled])));
   check('缩略图懒加载完成', info.cards.every((c) => c.thumbLoaded), `loaded=${info.cards.filter((c) => c.thumbLoaded).length}/3 · 缩略图请求=${info.bridge.thumbs}`);
-  check('日期筛选按日期倒序', info.chips.join(' | ') === '全部 3 | 2026-12-21 (1) | 2026-12-20 (1) | 2026-12-19 (1)', info.chips.join(' | '));
-  check('DLNA 走过 X_TransferStart / XPushList', info.bridge.transferStart && info.bridge.thumbs >= 3, `start=${info.bridge.transferStart} thumbs=${info.bridge.thumbs}`);
+  check('日期二级菜单按日期倒序并带数量', info.dates.join(' | ') === '全部日期（3 张） | 2026-12-21（1 张） | 2026-12-20（1 张） | 2026-12-19（1 张）' && info.dateValue === 'all', info.dates.join(' | '));
+  check('排序默认选中倒序', info.sortOn === 'desc', String(info.sortOn));
+  check('按机身原厂协议：X_TransferStart → X_GetPushRoot → ContentDirectory Browse', info.bridge.transferStart && info.bridge.pushRoot && info.bridge.browse && !info.bridge.bogusContentList && info.bridge.thumbs >= 3, `start=${info.bridge.transferStart} root=${info.bridge.pushRoot} browse=${info.bridge.browse} bogus=${info.bridge.bogusContentList} thumbs=${info.bridge.thumbs}`);
   await page.screenshot({ path: path.join(TEST_DIR, 'ui_v020_gallery.png'), fullPage: true });
 
   // 5. 选择 / 搜索 / 日期筛选
-  await page.click('lut-transfer-gallery .lut-photo-card[data-id="DSC09836"] .lut-photo-thumb');
-  await page.click('lut-transfer-gallery .lut-photo-card[data-id="DSC09837"] .lut-photo-thumb');
+  await page.click('lut-transfer-gallery .lut-photo-card[data-id="DSC09836"] .lut-pick');
+  await page.click('lut-transfer-gallery .lut-photo-card[data-id="DSC09837"] .lut-pick');
   info = await page.evaluate(() => ({
     selected: document.querySelectorAll('lut-transfer-gallery .lut-photo-card.sel').length,
     count: document.querySelector('lut-transfer-gallery [data-role="count"]').textContent,
     dlText: document.querySelector('lut-transfer-gallery [data-role="dlSel"]').textContent,
   }));
-  check('点缩略图可多选', info.selected === 2 && info.count.includes('已选 2'), `${info.count} · ${info.dlText}`);
+  check('点右上角勾选可多选', info.selected === 2 && info.count.includes('已选 2'), `${info.count} · ${info.dlText}`);
   check('批量按钮显示格式', info.dlText.includes('下载所选（RAW）'), info.dlText);
 
   await page.fill('lut-transfer-gallery [data-role="search"]', '09837');
@@ -212,16 +218,34 @@ async function launchPage(browser, viewport) {
   check('搜索按文件名过滤', info.cards === 1 && info.name === 'DSC09837.JPG', `${info.cards} · ${info.name}`);
   await page.fill('lut-transfer-gallery [data-role="search"]', '');
   await page.waitForTimeout(350);
-  await page.click('lut-transfer-gallery .lut-date-chips [data-date="2026-12-21"]');
+  await page.selectOption('lut-transfer-gallery [data-role="dateMenu"]', '2026-12-21');
   await page.waitForTimeout(120);
   info = await page.evaluate(() => ({
     cards: document.querySelectorAll('lut-transfer-gallery .lut-photo-card').length,
     name: document.querySelector('lut-transfer-gallery .lut-photo-name')?.textContent,
     sel: document.querySelectorAll('lut-transfer-gallery .lut-photo-card.sel').length,
+    dateValue: document.querySelector('lut-transfer-gallery [data-role="dateMenu"]')?.value,
   }));
-  check('日期 chip 过滤', info.cards === 1 && info.name === 'DSC09836.JPG', `${info.cards} · ${info.name}`);
-  await page.click('lut-transfer-gallery .lut-date-chips [data-date="all"]');
+  check('日期二级菜单按日期过滤', info.cards === 1 && info.name === 'DSC09836.JPG' && info.dateValue === '2026-12-21', `${info.cards} · ${info.name} · ${info.dateValue}`);
+  await page.selectOption('lut-transfer-gallery [data-role="dateMenu"]', 'all');
   await page.waitForTimeout(120);
+
+  // 正序/倒序切换：日期、文件名同时翻转
+  await page.click('lut-transfer-gallery [data-role="sortSeg"] [data-sort="asc"]');
+  await page.waitForTimeout(120);
+  info = await page.evaluate(() => ({
+    names: [...document.querySelectorAll('lut-transfer-gallery .lut-photo-name')].map((e) => e.textContent.trim()),
+    dates: [...document.querySelectorAll('lut-transfer-gallery [data-role="dateMenu"] option')].map((o) => o.textContent.trim()),
+    sortOn: document.querySelector('lut-transfer-gallery [data-role="sortSeg"] button.on')?.dataset.sort,
+  }));
+  check('切换正序：最早日期在前且菜单同步正序', info.names.join(',') === 'DSC09835.JPG,DSC09837.JPG,DSC09836.JPG' && info.sortOn === 'asc' && info.dates[1].startsWith('2026-12-19'), `${info.names.join(',')} · ${info.sortOn} · ${info.dates.join(' | ')}`);
+  await page.click('lut-transfer-gallery [data-role="sortSeg"] [data-sort="desc"]');
+  await page.waitForTimeout(120);
+  info = await page.evaluate(() => ({
+    names: [...document.querySelectorAll('lut-transfer-gallery .lut-photo-name')].map((e) => e.textContent.trim()),
+    sortOn: document.querySelector('lut-transfer-gallery [data-role="sortSeg"] button.on')?.dataset.sort,
+  }));
+  check('切回倒序：恢复最新日期在前', info.names.join(',') === 'DSC09836.JPG,DSC09837.JPG,DSC09835.JPG' && info.sortOn === 'desc', `${info.names.join(',')} · ${info.sortOn}`);
 
   // 6. 批量下载 RAW（DSC09837 有 RAW 成功；DSC09836 只有 JPG，ORG RAW 返回 404 → 失败并提示）
   await page.click('lut-transfer-gallery [data-role="dlSel"]');
@@ -306,9 +330,15 @@ async function launchPage(browser, viewport) {
       dlPort: s.querySelector('[data-role="dlPort"]').value,
       debug: !!document.querySelector('lut-debug-log'),
       tabsActive: document.querySelectorAll('.lut-tab.on').length,
+      topDisplay: getComputedStyle(document.querySelector('.lut-top')).display,
+      tabsDisplay: getComputedStyle(document.querySelector('.lut-tabs')).display,
+      cardTitles: [...s.querySelectorAll('.lut-card-title')].map((e) => e.textContent.trim()),
+      hasUiImport: !!s.querySelector('[data-role="uiImport"]'),
     };
   });
   check('右上角设置页打开', info.settingsVisible && info.tabsActive === 0);
+  check('设置页隐藏全局顶栏与 tab 栏', info.topDisplay === 'none' && info.tabsDisplay === 'none', `top=${info.topDisplay} tabs=${info.tabsDisplay}`);
+  check('设置页已移除「界面修改包」卡片与入口', !info.cardTitles.includes('界面修改包（免安卓环境）') && !info.hasUiImport, info.cardTitles.join('|'));
   check('设置页包含滤镜库地址', info.url.includes('cdn.jsdelivr.net/gh/chanhf/zvc-lut-library@main/index.json'), info.url);
   check('设置页包含 7790 与 DLNA 64321 地址', info.camIp === '192.168.122.1' && info.camPort === '7790' && info.dlIp === '192.168.122.1' && info.dlPort === '64321', JSON.stringify(info));
   check('设置页挂载调试日志组件', info.debug);

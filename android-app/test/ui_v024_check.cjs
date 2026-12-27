@@ -118,13 +118,13 @@ async function openConnect(page) {
     const { context, page, errors } = await newPage(browser);
     const info = await page.evaluate(() => ({
       version: document.querySelector('#app-version')?.textContent.trim(),
-      sub: document.querySelector('.lut-brand p')?.textContent.trim(),
+      hasSub: !!document.querySelector('.lut-brand p'),
     }));
     await page.click('#btn-settings');
     await page.waitForSelector('lut-settings .lut-about');
     const about = await page.evaluate(() => document.querySelector('lut-settings .lut-about')?.textContent.replace(/\s+/g, ' ').trim());
-    check('顶栏版本号 v0.3.0 且品牌副标题显示作者 Evan', info.version === 'v0.3.0' && /作者 Evan/.test(info.sub || ''), JSON.stringify(info));
-    check('设置页关于显示「索创 v0.3.0 · 作者：Evan」', /索创 v0\.3\.0/.test(about || '') && /作者：Evan/.test(about || ''), about);
+    check('顶栏版本号 v0.3.8 且品牌副标题已移除', info.version === 'v0.3.8' && !info.hasSub, JSON.stringify(info));
+    check('设置页关于显示「索创 v0.3.8 · 作者：Evan」', /索创 v0\.3\.8/.test(about || '') && /作者：Evan/.test(about || ''), about);
     check('C 场景无 pageerror / console.error', errors.length === 0, errors.join(' | '));
     await context.close();
   }
@@ -202,14 +202,14 @@ async function openConnect(page) {
   // D. 390px 手机视口：连接页新增 NFC 设置按钮与品牌作者不产生横向溢出
   {
     const { context, page, errors } = await newPage(browser, null, { width: 390, height: 844 });
-    const home = await page.evaluate(() => ({ overflow: document.documentElement.scrollWidth - window.innerWidth, sub: document.querySelector('.lut-brand p')?.textContent.trim() }));
+    const home = await page.evaluate(() => ({ overflow: document.documentElement.scrollWidth - window.innerWidth, hasSub: !!document.querySelector('.lut-brand p') }));
     await openConnect(page);
     const connect = await page.evaluate(() => ({
       overflow: document.documentElement.scrollWidth - window.innerWidth,
       fixVisible: !!document.querySelector('lut-transfer-connect [data-role="nfcFix"]')?.offsetParent,
     }));
     await page.screenshot({ path: path.join(TEST_DIR, 'ui_v024_mobile_connect.png'), fullPage: true });
-    check('移动端传图首页无横向溢出，作者副标题正常显示', home.overflow <= 0 && /作者 Evan/.test(home.sub || ''), JSON.stringify(home));
+    check('移动端传图首页无横向溢出，品牌副标题已移除', home.overflow <= 0 && !home.hasSub, JSON.stringify(home));
     check('移动端连接页无横向溢出且 NFC 设置按钮可见', connect.overflow <= 0 && connect.fixVisible, JSON.stringify(connect));
     check('D 场景无 pageerror / console.error', errors.length === 0, errors.join(' | '));
     await context.close();

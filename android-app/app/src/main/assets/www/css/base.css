@@ -121,10 +121,13 @@ a {
   background: linear-gradient(180deg, var(--lut-accent-strong), var(--lut-accent));
 }
 .lut-btn.teal {
-  background: var(--lut-teal);
+  background: var(--lut-accent);
   border-color: rgba(0, 0, 0, 0.25);
   color: var(--lut-teal-ink);
   font-weight: 700;
+}
+.lut-btn.teal:hover {
+  filter: brightness(1.08);
 }
 .lut-btn.ghost {
   background: transparent;
@@ -142,8 +145,8 @@ a {
 }
 .lut-btn.active,
 .lut-btn[aria-pressed="true"] {
-  background: rgba(243, 181, 68, 0.18);
-  border-color: rgba(243, 181, 68, 0.55);
+  background: rgba(227, 24, 55, 0.18);
+  border-color: rgba(227, 24, 55, 0.55);
   color: var(--lut-accent-strong);
 }
 .lut-btn.small {
@@ -172,7 +175,7 @@ a {
 }
 .lut-input:focus,
 .lut-select:focus {
-  border-color: rgba(243, 181, 68, 0.7);
+  border-color: rgba(227, 24, 55, 0.7);
   box-shadow: var(--lut-focus-ring);
 }
 .lut-select {
@@ -208,6 +211,7 @@ a {
   background: transparent;
   margin: 0;
   cursor: pointer;
+  touch-action: pan-y;
 }
 .lut-range::-webkit-slider-runnable-track {
   height: 5px;
@@ -221,7 +225,7 @@ a {
   height: 18px;
   margin-top: -6.5px;
   border-radius: 50%;
-  background: #fff6e0;
+  background: #ffffff;
   border: 2px solid var(--lut-accent);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
 }
@@ -239,7 +243,7 @@ a {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #fff6e0;
+  background: #ffffff;
   border: 2px solid var(--lut-accent);
 }
 
@@ -260,13 +264,13 @@ a {
 }
 .lut-badge.accent {
   color: var(--lut-accent-strong);
-  border-color: rgba(243, 181, 68, 0.42);
-  background: rgba(243, 181, 68, 0.12);
+  border-color: rgba(227, 24, 55, 0.42);
+  background: rgba(227, 24, 55, 0.12);
 }
 .lut-badge.teal {
   color: var(--lut-teal);
-  border-color: rgba(76, 201, 192, 0.4);
-  background: rgba(76, 201, 192, 0.1);
+  border-color: rgba(255, 90, 112, 0.4);
+  background: rgba(255, 90, 112, 0.1);
 }
 .lut-badge.ok {
   color: var(--lut-ok);
@@ -368,7 +372,7 @@ a {
   color: #ff9b9b;
 }
 .lut-toast.warn {
-  border-color: rgba(243, 181, 68, 0.55);
+  border-color: rgba(227, 24, 55, 0.55);
   color: var(--lut-accent-strong);
 }
 @keyframes lut-toast-in {

@@ -31,7 +31,7 @@ const VIEW_META = {
   'transfer-gallery': { page: 'transfer', title: '相机相册', tag: 'lut-transfer-gallery' },
   'transfer-queue': { page: 'transfer', title: '下载任务', tag: 'lut-transfer-queue' },
   'transfer-files': { page: 'transfer', title: '已下载', tag: 'lut-transfer-files' },
-  'preview': { page: 'lut', title: '监看预览', tag: 'lut-preview' },
+  'preview': { page: 'lut', title: '滤镜预览', tag: 'lut-preview' },
   'local': { page: 'lut', title: '本地滤镜包', tag: 'lut-local-packs' },
   'library': { page: 'lut', title: '在线滤镜库', tag: 'lut-library', noAuto: true },
   'camera': { page: 'lut', title: '相机 LUT', tag: 'lut-camera' },
@@ -91,6 +91,8 @@ function applyNav(nextState, { push = false, replace = false, fromPop = false } 
   const next = normalizeNav(nextState);
   nav = next;
   if (next.page !== 'settings') lastNonSettingsPage = next.page;
+  const shell = document.querySelector('.lut-shell');
+  if (shell) shell.classList.toggle('is-settings', next.page === 'settings');
 
   // 顶部 tab / 设置按钮状态
   for (const tab of document.querySelectorAll('.lut-tab[data-tab]')) {
