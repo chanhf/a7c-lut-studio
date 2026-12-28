@@ -290,6 +290,16 @@
         try { window.__lutNative.onWifiConnect(id, true, '已连接相机热点「' + ssid + '」'); } catch (e) { console.error('mock onWifiConnect', e); }
       }, 15);
     },
+    bleWake(id) {
+      log('bleWake', {});
+      const steps = ['开始蓝牙唤醒流程…', 'GATT 已连接，开启 CC01 通知…', '读取 CC06 SSID=DIRECT-BLE:ILCE-7C', '蓝牙唤醒成功：已通过蓝牙唤醒相机热点'];
+      steps.forEach((m, i) => setTimeout(() => {
+        try { window.__lutNative.onBleLog(id, m); } catch (_) {}
+      }, 8 * i));
+      setTimeout(() => {
+        try { window.__lutNative.onBleWake(id, true, 'DIRECT-BLE:ILCE-7C', 'blepass8', '已通过蓝牙唤醒相机热点', 2); } catch (_) {}
+      }, 60);
+    },
     consumePendingNfc() {
       const v = window.__mockState.pendingNfc || '';
       window.__mockState.pendingNfc = '';

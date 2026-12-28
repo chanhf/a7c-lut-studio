@@ -12,6 +12,8 @@
        hook0 = libdl-2.11.2.so + 0xbb0（dlopen 入口，patch 8 B）
        hook1 = libObj.so + 0x8a6cc4（UI 帧泵入口，patch 8 B）
        --extra-reloc 登记两个跳转续点字（libdl+0xbb9 / libObj+0x8a6ccd）
+       注：PHONELINK 的 BLE 入口钩子不入 SMOD hook 表——libInfraBluetoothLowEnergy.so
+       名字超 24B 无法进 RLC1，改由 pl_link.c 运行时从 maps 取基址自装 8B 跳板。
      默认写地址台账 modkit/used_addrs.json
 
 用法：
@@ -53,6 +55,14 @@ PUMP_HOOK_RT = BASE_LIBOBJ + PUMP_HOOK_OFF
 PUMP_HOOK_SZ = 8
 PUMP_CONT_OFF = PUMP_HOOK_OFF + 8   # 续点 libObj+0x8a6ccc
 PUMP_CONT_SLOT_VAL = BASE_LIBOBJ + PUMP_CONT_OFF + 1
+
+# ---- BLE 写回调（libInfraBluetoothLowEnergy.so，maps_live35 基址 0x13aa4000）----
+BASE_BLE = 0x13aa4000
+BLE_HOOK_OFF = 0x2523c       # pvtCoreBleSeWriteEvt 入口（2.03 原厂 2d e9 f0 4f ad f5 1a 6d）
+BLE_HOOK_RT = BASE_BLE + BLE_HOOK_OFF
+BLE_HOOK_SZ = 8
+BLE_CONT_OFF = BLE_HOOK_OFF + 8     # 续点 libInfraBluetoothLowEnergy+0x25244
+BLE_CONT_SLOT_VAL = BASE_BLE + BLE_CONT_OFF + 1
 
 MOD_NAME = "导图与LUT"
 MOD_FILE = "导图与LUT.mod"
@@ -285,9 +295,9 @@ def main() -> int:
 
     # ---- 1. 编译 ----
     run([ZIG, "cc", *CFLAGS,
-         str(SRC / "dlna_mod.c"), str(SRC / "lut_web.c"),
-         str(SRC / "lutmgr_store.c"), str(SRC / "up_shim.c"),
-         str(SRC / "zvc_fsys.c"),
+         str(SRC / "dlna_mod.c"), str(SRC / "pl_link.c"),
+         str(SRC / "lut_web.c"), str(SRC / "lutmgr_store.c"),
+         str(SRC / "up_shim.c"), str(SRC / "zvc_fsys.c"),
          str(SRC / "dlna_hooks.S"), str(SRC / "up_sys_asm.S"),
          "-o", str(elf)])
     run([ZIG, "objcopy", "-O", "binary", str(elf), str(binp)])
@@ -336,6 +346,13 @@ def main() -> int:
     pv = int.from_bytes(payload[pslot:pslot + 4], "little")
     assert pv == PUMP_CONT_SLOT_VAL, f"帧泵续点字 0x{pv:08X} != 0x{PUMP_CONT_SLOT_VAL:08X}"
     print(f"[elf] lut_pump_cont_slot @0x{pslot:X} = 0x{pv:08X}（libObj+0x{PUMP_CONT_OFF:X}|1）")
+    bslot = need("ble_write_cont_slot")
+    assert ro_lo <= bslot < ro_lo + ro_sz, "ble_write_cont_slot 不在 .rodata 内"
+    bv = int.from_bytes(payload[bslot:bslot + 4], "little")
+    assert bv == 0, f"BLE 续点字初值必须为 0（运行期自填）实际 0x{bv:08X}"
+    ble_entry = need("ble_write_entry") & ~1
+    print(f"[elf] ble_write_cont_slot @0x{bslot:X} = 0（运行期自填 BLE 实基址+0x{BLE_CONT_OFF:X}|1）")
+    print(f"[elf] ble_write_entry @0x{ble_entry:X}（运行期由 pl_ble_install 自装 8B 跳板）")
 
     hooks = {"entry": need("dlna_dlopen_entry") & ~1,
              "pump": need("lut_pump_entry") & ~1,

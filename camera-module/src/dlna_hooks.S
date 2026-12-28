@@ -84,6 +84,49 @@ lut_pump_entry:
     ldr.w   pc, lut_pump_cont_slot      /* 跳 libObj+0x8a6ccc（RLC1 重定位） */
     .size lut_pump_entry, .-lut_pump_entry
 
+/* ================= BLE 写回调入口：替换 libInfraBluetoothLowEnergy.so+0x2523C 前 8 字节 =================
+ * 原厂 0x2523C:
+ *   2d e9 f0 4f  push.w {r4-r11,lr}
+ *   ad f5 1a 6d  sub.w  sp,sp,#0x9a0
+ * 回调只调 ble_write_hook() 置 pending，再原样回放原厂前 8B 跳回 +8。
+ */
+    .global ble_write_entry
+    .thumb_func
+    .type ble_write_entry, %function
+ble_write_entry:
+    push.w  {r0, r1, r2, r3, r12, lr}
+    mrs     r0, apsr
+    push    {r0, r1}
+    bl      ble_write_hook
+    pop     {r0, r1}
+    msr     APSR_nzcvq, r0
+    pop.w   {r0, r1, r2, r3, r12, lr}
+    push.w  {r4-r11, lr}                /* 复刻 0x2523C */
+    sub.w   sp, sp, #0x9a0              /* 复刻 0x25240 */
+    ldr.w   pc, ble_write_cont_slot     /* 跳 libInfraBluetoothLowEnergy+0x25244（RLC1） */
+    .size ble_write_entry, .-ble_write_entry
+
+/* ================= 运行期自装 BLE 钩子用地址助手（避免 C 侧取地址产生 GOT） ================= */
+    .section .text.ble_slot,"ax",%progbits
+    .align 2
+    .global ble_cont_slot_addr
+    .thumb_func
+    .type ble_cont_slot_addr, %function
+ble_cont_slot_addr:
+    adr     r0, ble_write_cont_slot
+    bx      lr
+    .size ble_cont_slot_addr, .-ble_cont_slot_addr
+
+    .align 2
+    .global ble_write_entry_addr
+    .thumb_func
+    .type ble_write_entry_addr, %function
+ble_write_entry_addr:
+    adr     r0, ble_write_entry
+    orr     r0, r0, #1
+    bx      lr
+    .size ble_write_entry_addr, .-ble_write_entry_addr
+
 /* ================= 内联 syscall 助手（C 侧 Thumb 禁写 r7，放汇编） ================= */
     .global dlna_sys3
     .thumb_func
@@ -115,3 +158,12 @@ dlna_dlopen_cont_slot:
     .global lut_pump_cont_slot
 lut_pump_cont_slot:
     .word   0x06cd8ccd
+
+/* BLE 续点 +0x25244（Thumb）：此处初值 0，由 pl_link.c 的 pl_ble_install()
+ * 在运行时写入「BLE 实基址 + 0x25244 | 1」并刷新指令缓存。
+ * 注意：库名 libInfraBluetoothLowEnergy.so 长 29 字符，超出 RLC1 的 24B 库名槽，
+ * 无法登记进 RLC1（core maps_bases 用完整 leaf 名比对会失败），因此改由模块运行期自装钩子。 */
+    .align 2
+    .global ble_write_cont_slot
+ble_write_cont_slot:
+    .word   0x00000000

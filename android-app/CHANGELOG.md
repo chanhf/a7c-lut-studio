@@ -1,5 +1,25 @@
 # 更新记录（CHANGELOG）
 
+## v0.3.11 更新（2026-12-29）
+
+- **内置在线滤镜库改为 `zvlook-curves@main/packs/`**：`config.js` 默认地址改为 `https://cdn.jsdelivr.net/gh/chanhf/zvlook-curves@main/packs/`，并自动把旧默认 `zvc-lut-library/index.json` 迁移到新地址；`library.js` 在目录没有 `index.json` 时会调用 jsDelivr flat 文件列表 API，自动识别 `packs/*.bin`（VSCO1–5），生成带中文标题/说明/大小的滤镜库列表并直接下载整包。
+- **精简连接页提示文案**：缩短「连接相机」页的说明、快速连接提示与协议提示，移动端提示框不再占太高；保留扫码 / 蓝牙唤醒 / NFC 与 5GHz 优先提示。
+- **测试/版本**：新增 `library_dir_check.mjs` 单测；`ui_v020` 57/57、`ui_v030` 30/30、`ui_v039` 13/13 及其他 UI/单元测试全部通过；`0.3.11` / versionCode 23，`release/A7C-LUT-Studio-v0.3.11.apk`，12,889,459 B，SHA-256 `efa8398a5f08d291773b0ff86dd569ac162bf4b7a65b9cadea75b0b5e21220f4`。
+
+## v0.3.10 更新（2026-12-28）
+
+- **去掉蓝牙轮询提示**：`SonyBleWake` 新增 `logQuiet()`，`CC06/CC07/CC05` 轮询及步骤细节仅写系统 logcat，不再通过 `onBleLog` 推到前端；只保留少量关键节点（开始、已连接蓝牙、读到热点名称/密码、成功/失败）。
+- **连接页状态保持简洁**：`lut-transfer-connect.js` 的 `a7clut:ble-log` 监听只写调试日志，不再把每条轮询/步骤信息刷到按钮和状态行；蓝牙唤醒期间只显示「正在通过蓝牙唤醒相机热点…」，相机进入传输界面/热点启动后自动静默读取凭据并切换 Wi‑Fi（5GHz 优先）。
+- **测试/版本**：`ui_v039_check.cjs` 13/13（新增轮询不刷界面断言），`ui_v030` 28/28、`ui_v023` 16/16、`ui_v024` 22/22 通过；`0.3.10` / versionCode 22，`release/A7C-LUT-Studio-v0.3.10.apk`，12,889,459 B，SHA-256 `02169ccb4cb5c6254b150521ec9da4b7ca1b7e7e2e791d34d7d417b539338294`。
+
+## v0.3.9 更新（2026-12-28）
+
+- **恢复蓝牙唤醒相机热点**：新增 `SonyBleWake.java`，扫描 Sony 蓝牙广播（厂商 ID `0x012D`）/复用已配对相机，连接 GATT 服务 `8000CC00`，依次开启 `CC05` → `CC01` → `CC02` 的 CCCD 通知；A7C 无 `CC08` 时由 `CC01/CC02` 订阅触发机身「导图与LUT」模组的 PHONELINK，再轮询 `CC06`（SSID）/ `CC07`（密码），拿到后交给前端优先走 5GHz 连接相机热点；带 `CC08` 的机型额外写 `CC08=01`。
+- **原生与前端接线**：`MainActivity` 恢复 `bleWake` 桥、`onBleLog`/`onBleWake` 回调、Android 12+ `BLUETOOTH_SCAN`/`BLUETOOTH_CONNECT` 与旧系统定位权限请求、取消与 `onDestroy` 清理；Manifest 恢复蓝牙/定位权限与 `bluetooth_le` 特性声明。`bridge.js` 恢复 `bleWake()` 与 `pendingBle`；`camera_link.js` 恢复 `bleWakeAndConnect()`；连接页恢复「蓝牙唤醒并连接」按钮与实时日志；相机 NFC FeliCa 无 NDEF 时自动改走蓝牙唤醒并连接。此前已更新的红色主题、2K 预览、无设置顶栏、无界面修改包、最初致谢等全部保留。
+- **测试与回归**：新增 `ui_v039_check.cjs` 11/11（原生 `SonyBleWake` 流程与权限静态断言、连接页按钮、点击 BLE 后 `bleWake` → 读凭据 → `joinWifi` → 3 张相册、BLE 步骤日志、密码不落盘、FeliCa 自动蓝牙唤醒）；更新 `ui_v030_check.cjs` 28/28、`ui_v023_check.cjs` 16/16、`ui_v024_check.cjs` 22/22 的 BLE 恢复断言；全量回归通过：`ui_v020` 57/57、`ui_v021` 16/16、`ui_v022` 16/16、`ui_v023` 16/16、`ui_v024` 22/22、`ui_v030` 28/28、`ui_v032` 11/11、`ui_v034` 17/17、`ui_v035` 23/23、`ui_v036` 22/22、`ui_v037_raw_filter` 7/7、`ui_v037_preview` 9/9、`ui_v038` 8/8、`ui_v039` 11/11、`preview_gl` 9/9、`dlna_unit`、`camera_link_unit`。
+- **版本/APK**：`0.3.9` / versionCode 21；`release/A7C-LUT-Studio-v0.3.9.apk`，12,889,459 B，SHA-256 `c0c1b4154d4a3033342647e7aa6b34e0cd6a2b1ca2488bb618ac22bcb8c79796`，`apksigner` v2/v3 通过，`aapt2` 确认 versionName 0.3.9 / versionCode 21 / 「索创」及 `BLUETOOTH_SCAN` / `BLUETOOTH_CONNECT` / `ACCESS_FINE_LOCATION(maxSdk 30)`。
+- **需真机验证**：蓝牙唤醒依赖相机侧新版 `导图与LUT.mod`（PHONELINK 路线 B）已经部署并开启；未部署时 App 只会订阅通知但相机不会自动拉起热点。另需确认 A7C 热点开启后 `CC06/CC07` 是否能读出 SSID/密码，如读不到再考虑用 NFC PMM/扫码凭据作为兜底。
+
 ## v0.3.8 更新（2026-12-28）
 
 - **放大预览页增加选择按钮**：相机相册全屏放大预览顶部栏新增「选择 / 已选 ✓」按钮（`data-role="viewerPick"`），点击即可选择/取消选择当前照片并保持预览打开；按钮状态与相册卡片勾选、底部「已选 N 张」和「下载所选」同步。

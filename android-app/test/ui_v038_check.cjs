@@ -1,4 +1,4 @@
-// v0.3.8 UI 回归：相机相册放大预览页可直接「选择 / 取消选择」当前照片
+// v0.3.11 UI 回归：相机相册放大预览页可直接「选择 / 取消选择」当前照片
 // 运行：node test/ui_v038_check.cjs
 const { chromium } = require('C:/Users/ccchf/AppData/Local/Doubao/User Data/Profile 2/.doubao/agent_mode/workspace/ui_test_runner/node_modules/playwright-core');
 const http = require('http');

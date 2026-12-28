@@ -1,5 +1,5 @@
 // 扫码 / NFC 连接相机的流程编排（JS 层）
-import { scanQr, wifiConnect, wifiJoin } from './bridge.js';
+import { scanQr, wifiConnect, wifiJoin, bleWake } from './bridge.js';
 import { parseCameraPayload, parseNfcRecords } from './camera_payload.js';
 import { connectCamera, saveTransferConfig, getTransferState } from './dlna.js';
 import { store } from './store.js';
@@ -98,6 +98,33 @@ export async function connectFromPayload(payload, { onStatus = null, onDlnaStart
   return { ok: false, error: '不支持的连接信息类型' };
 }
 
+/**
+ * 蓝牙唤醒相机热点并连接：BLE 订阅 CC01/CC05 通知触发机身模组（或写 CC08）→ 读 CC06/CC07 → 连接热点 → 读 DLNA 相册。
+ * 相机需开启蓝牙；A7C 需部署新版「导图与LUT」模组。
+ */
+export async function bleWakeAndConnect({ onStatus = null, onDlnaStart = null } = {}) {
+  const status = (s) => { try { if (onStatus) onStatus(s); } catch (_) {} };
+  status('正在通过蓝牙唤醒相机热点（首次请在相机上确认连接）…');
+  logInfo('camera-link', 'ble.start', '');
+  const r = await bleWake();
+  if (!r || !r.ok) {
+    const err = (r && r.message) || '蓝牙唤醒失败';
+    logWarn('camera-link', 'ble.fail', err);
+    return { ok: false, error: err };
+  }
+  const ssid = String(r.ssid || '').trim();
+  if (!ssid) {
+    logWarn('camera-link', 'ble.noSsid', r.message || '');
+    return { ok: false, error: r.message || '蓝牙已连接相机，但没有读到热点名称' };
+  }
+  logInfo('camera-link', 'ble.ok', `ssid=${ssid} pass=${r.password ? '有' : '无'} code=${r.code}`);
+  status(`蓝牙已唤醒热点「${ssid}」，正在连接相机 Wi-Fi…`);
+  return connectFromPayload(
+    { kind: 'wifi', format: 'BLE', ssid, password: r.password || '' },
+    { onStatus, onDlnaStart },
+  );
+}
+
 /** 调起原生扫码界面，解析并连接 */
 export async function scanQrAndConnect({ onStatus = null, onDlnaStart = null } = {}) {
   const status = (s) => { try { if (onStatus) onStatus(s); } catch (_) {} };
@@ -134,7 +161,7 @@ export function inspectNfcPayload(nativePayload) {
   logInfo('camera-link', 'nfc.tag', `${records.length} records tech=${techShort.join(',') || '-'}${desc ? ` | ${desc}` : ''}`);
   if (!parsed) {
     logWarn('camera-link', 'nfc.unparsed', `tech=${techShort.join(',') || '-'} records=${records.map((x) => `${x.type}:${x.hex}`).join(' | ') || '(无 NDEF 记录)'}`);
-    if (records.length === 0 && isFeliCa) logInfo('camera-link', 'nfc.cameraFeliCa', '相机 NFC 无标准 NDEF（蓝牙唤醒已移除，请用二维码或手动连接热点）');
+    if (records.length === 0 && isFeliCa) logInfo('camera-link', 'nfc.cameraFeliCa', '相机 NFC 无标准 NDEF，改走蓝牙唤醒');
   } else {
     logInfo('camera-link', 'nfc.parsed', parsed.kind === 'wifi' ? `wifi ${parsed.format} ${parsed.ssid}` : `camera ${parsed.ip}:${parsed.port}`);
   }

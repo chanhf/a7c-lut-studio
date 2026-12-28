@@ -1,10 +1,28 @@
-# android-app · 索创（A7C LUT Studio）v0.3.8
+# android-app · 索创（A7C LUT Studio）v0.3.11
 
 Android 手机端「索创」：原生 WebView 壳 + 本地 HTML5 自定义组件（可自由排版）+ 独立 JS 滤镜核心。配合 `../camera-module/导图与LUT.mod` 的 **7790**（LUT/SD 卡管理）与 **64321**（DLNA 传图）使用。
 
-- 包名：`com.chanhf.a7clut`；应用名：**索创**；作者：**Evan**；当前版本 **0.3.8** / versionCode 20
+- 包名：`com.chanhf.a7clut`；应用名：**索创**；作者：**Evan**；当前版本 **0.3.11** / versionCode 23
 - 最低 Android 7.0（minSdk 24），targetSdk 34
-- 当前本地构建：`release/A7C-LUT-Studio-v0.3.8.apk`
+- 当前本地构建：`release/A7C-LUT-Studio-v0.3.11.apk`
+
+## v0.3.11 变化
+
+- **默认在线滤镜库切换**：默认地址改为 `https://cdn.jsdelivr.net/gh/chanhf/zvlook-curves@main/packs/`；旧默认地址会自动迁移。没有 `index.json` 时自动通过 jsDelivr 文件列表读取 `packs/*.bin`（当前为 VSCO1–5 整包），可正常列出并下载。
+- **连接页精简提示**：缩短「连接相机」页说明、快速连接提示和协议提示，避免第一页二级连接页提示区域过高。
+- **版本/APK**：`0.3.11` / versionCode 23；`release/A7C-LUT-Studio-v0.3.11.apk`，12,889,459 B，SHA-256 `efa8398a5f08d291773b0ff86dd569ac162bf4b7a65b9cadea75b0b5e21220f4`。
+
+## v0.3.10 变化
+
+- **去掉蓝牙轮询提示**：轮询 `CC06/CC07/CC05` 等细节仅写 logcat，不再推送到界面/组件日志；连接页蓝牙唤醒期间保持简洁的「正在通过蓝牙唤醒相机热点…」提示，相机传输界面唤醒后自动静默读取凭据并切 5GHz Wi‑Fi。
+- **版本/APK**：`0.3.10` / versionCode 22；`release/A7C-LUT-Studio-v0.3.10.apk`，12,889,459 B，SHA-256 `02169ccb4cb5c6254b150521ec9da4b7ca1b7e7e2e791d34d7d417b539338294`；`ui_v039_check.cjs` 13/13 通过。
+
+## v0.3.9 变化
+
+- **恢复蓝牙唤醒相机热点**：`SonyBleWake.java` 扫描 Sony BLE 广播 / 复用已配对相机，连接 `8000CC00` 服务并开启 `CC05` → `CC01` → `CC02` 的 CCCD 通知；A7C 无 `CC08` 时由通知订阅触发机身新版「导图与LUT」模组的 PHONELINK，再轮询 `CC06`（SSID）/ `CC07`（密码），前端拿到后优先以 5GHz 连接相机热点。带 `CC08` 的机型会额外写 `CC08=01`。
+- **权限与接线**：`MainActivity` 恢复 `bleWake` 桥、蓝牙扫描/连接权限请求（Android 12+ `BLUETOOTH_SCAN` / `BLUETOOTH_CONNECT`，旧系统 `ACCESS_FINE_LOCATION`）、`onBleLog` / `onBleWake` 回调与 `onDestroy` 清理；连接页恢复「蓝牙唤醒并连接」按钮、BLE 日志与 NFC FeliCa 无 NDEF 时自动蓝牙唤醒。保留 v0.3.8 红色主题、2K 预览、无设置顶栏、无界面修改包、最初致谢等状态。
+- **测试与回归**：新增 `ui_v039_check.cjs` 11/11；更新 `ui_v030_check.cjs` 28/28、`ui_v023_check.cjs` 16/16、`ui_v024_check.cjs` 22/22；全量 UI 套件与 `dlna_unit`、`camera_link_unit` 全部通过。
+- **版本/APK**：`0.3.9` / versionCode 21；`release/A7C-LUT-Studio-v0.3.9.apk`，12,889,459 B，SHA-256 `c0c1b4154d4a3033342647e7aa6b34e0cd6a2b1ca2488bb618ac22bcb8c79796`，`apksigner` v2/v3 通过；蓝牙唤醒需配合相机侧新版 `导图与LUT.mod` 使用。
 
 ## v0.3.8 变化
 
@@ -84,13 +102,13 @@ Android 手机端「索创」：原生 WebView 壳 + 本地 HTML5 自定义组�
 | 页面/组件 | 说明 |
 | --- | --- |
 | 传图首页（4 宫格） | 连接相机（64321）、相机相册、下载任务、已下载 |
-| 连接相机 | 手动 / 扫码 / NFC 一碰；NFC 解析 A7C `application/x-sony-pmm` 的 SSID+密码，用 `WifiNetworkSpecifier` 直连热点并优先 5GHz；已移除蓝牙唤醒 |
+| 连接相机 | 手动 / 扫码 / NFC 一碰 / 蓝牙唤醒；NFC 解析 A7C `application/x-sony-pmm` 的 SSID+密码；蓝牙唤醒（v0.3.9 恢复，需新版 PHONELINK 模组）订阅 `CC05/CC01/CC02` 后静默读 `CC06/CC07` 凭据；`WifiNetworkSpecifier` 直连热点并优先 5GHz |
 | 相机相册 | 原厂 DLNA 协议读取；日期下拉二级菜单（根目录返回即列出全部日期并直接显示目录张数，未读也显示 `N 张`；**选中日期后只读取该日期**，其它日期在途返回丢弃、不混入列表）、正序/倒序切换；**全部 / JPG / RAW 独占格式视图**（只显示对应格式名称、徽标与下载按钮）；点击缩略图全屏放大预览（LRG→SM→TN、2×、上下张、返回键关闭）；右上角 ✓ 多选、全选、缩略图懒加载、JPG+ARW 合并卡片、搜索、`JPG / RAW / J+R` 批量下载切换；增量渲染不重复加载缩略图 |
 | 下载任务 / 已下载 | 进度与保存路径（Android 10+ `下载/A7CLUT`）；已下载文件对账、点开、删除确认 |
 | LUT 管理首页（4 宫格） | 滤镜预览、本地滤镜包、在线滤镜库、相机 LUT |
 | 滤镜预览 | 内置 2K 预览图（`monitor_2k.raw`，2560×1440，16 位 `ZVCRAW01 flags=1`，WebGL2；失败回退 `monitor.raw` / `monitor.jpg`）、强度条（`input`/`change` 双通道读取滑块值，WebGL 立即重绘，调强度/换 Look 自动退出原图对比，原图对比不跨重启保留）、原图对比、**点击图片全屏放大（再点切换 2×）**、更换本地预览图（原图不限大小，自动缩到安全尺寸后保存）、传输到相机 |
 | 本地滤镜包 | 导入/校验 `ZVLOOK01` `.bin`（≤18 Look、≤64 KiB）、18 格 Look 网格、删除确认 |
-| 在线滤镜库 | 默认 jsDelivr 读取 `chanhf/zvc-lut-library@main/index.json`；支持 GitHub 仓库/blob/tree/raw 链接与自定义地址，sha256 校验后下载 |
+| 在线滤镜库 | 默认 jsDelivr 读取 `chanhf/zvlook-curves@main/packs/`（自动识别 packs/*.bin）；也支持 index.json 直链、GitHub 仓库/blob/tree/raw 链接与自定义地址 |
 | 相机 LUT（7790） | 列表、详情 18 槽表格、上传/覆盖确认、删除确认与回落提示（默认免口令） |
 | 设置 | 隐藏全局顶栏与 tab 栏；在线库地址、7790 相机 IP/端口/可选口令、DLNA 64321 地址、作者与致谢（最初单段文案）、折叠调试日志（跨重启保留最近 300 条） |
 

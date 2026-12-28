@@ -1,4 +1,4 @@
-// v0.3.0 UI 回归：蓝牙唤醒移除 / 扫码连接 / NFC 冷启动拉起 / 传图第三项 J+R
+// v0.3.9 UI 回归：蓝牙按钮/提示 / 扫码连接 / NFC 冷启动拉起 / 传图第三项 J+R
 // 运行：node test/ui_v023_check.cjs
 const { chromium } = require('C:/Users/ccchf/AppData/Local/Doubao/User Data/Profile 2/.doubao/agent_mode/workspace/ui_test_runner/node_modules/playwright-core');
 const http = require('http');
@@ -81,7 +81,7 @@ async function openConnect(page) {
       hint: document.querySelector('lut-transfer-connect .lut-link-head .lut-hint')?.textContent.trim(),
       nfc: document.querySelector('lut-transfer-connect [data-role="nfcHint"]')?.textContent.trim(),
     }));
-    check('连接页已移除「蓝牙唤醒并连接」按钮，提示 5GHz 优先且保留 NFC', !ui.ble && !/蓝牙/.test(ui.hint || '') && /5GHz/.test(ui.hint || '') && /NFC/.test(ui.hint || ''), JSON.stringify(ui));
+    check('连接页已恢复「蓝牙唤醒并连接」按钮，提示 5GHz 优先且保留 NFC', ui.ble && /蓝牙/.test(ui.hint || '') && /5GHz/.test(ui.hint || '') && /NFC/.test(ui.hint || ''), JSON.stringify(ui));
     check('NFC 提示不再要求 App 必须在前台', /未开 App 也会拉起/.test(ui.nfc || ''), ui.nfc);
 
     const n0 = await page.evaluate(() => (window.__mockLog || []).length);

@@ -1,8 +1,70 @@
-// 在线滤镜库（兼容 Cloudflare Pages 根地址、index.json 直链、GitHub 仓库链接）
+// 在线滤镜库（兼容 Cloudflare Pages 根地址、index.json 直链、GitHub 仓库链接、jsDelivr packs 目录）
 import { LutConfig } from '../config.js';
 import { httpRequest } from './bridge.js';
 import { sha256Hex } from './bytes.js';
 import { parseZvlook } from './zvlook.js';
+
+const DIR_PACK_INFO = {
+  vsco1: { title: 'VSCO 1 · 经典负片与黑白', desc: '18 条 · VSCO1 整包', tags: ['VSCO', '整包'] },
+  vsco2: { title: 'VSCO 2 · 人像负片 / 宝丽来 / 反转片', desc: '18 条 · VSCO2 整包', tags: ['VSCO', '人像'] },
+  vsco3: { title: 'VSCO 3 · 反转片精选', desc: '10 条 · VSCO3 整包', tags: ['VSCO', '反转片'] },
+  vsco4: { title: 'VSCO 4 · 消费负片与宝丽来', desc: '18 条 · VSCO4 整包', tags: ['VSCO', '胶片'] },
+  vsco5: { title: 'VSCO 5 · 经典负片与灯光片', desc: '18 条 · VSCO5 整包', tags: ['VSCO', '灯光片'] },
+};
+
+/** 解析 jsDelivr 仓库目录地址（例如 .../gh/user/repo@branch/packs/），用于无 index.json 时走 jsDelivr 文件列表 API */
+export function jsdelivrDirParts(rawInput) {
+  let input = String(rawInput || '').trim();
+  if (!input) return null;
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(input)) input = `https://${input}`;
+  let u;
+  try { u = new URL(input); } catch (_) { return null; }
+  if (u.hostname.toLowerCase() !== 'cdn.jsdelivr.net') return null;
+  const m = u.pathname.match(/^\/gh\/([^/]+)\/([^/@]+)@([^/]+)\/(.*)$/);
+  if (!m) return null;
+  const dir = m[4].replace(/^\/+/, '');
+  if (!dir || dir.toLowerCase().endsWith('.json')) return null;
+  const dirPath = dir.endsWith('/') ? dir : `${dir}/`;
+  return {
+    user: m[1],
+    repo: m[2],
+    branch: m[3],
+    dir: dirPath,
+    baseUrl: `https://cdn.jsdelivr.net/gh/${m[1]}/${m[2]}@${m[3]}/${dirPath}`,
+    apiUrl: `https://data.jsdelivr.com/v1/package/gh/${m[1]}/${m[2]}@${m[3]}/flat`,
+  };
+}
+
+/** 把 jsDelivr flat 文件列表转换成 App 的滤镜库 manifest（仅取目录下的 .bin） */
+export function manifestFromJsdelivrFlat(parts, data) {
+  const files = Array.isArray(data && data.files) ? data.files : [];
+  const prefix = `/${parts.dir}`;
+  const packs = [];
+  for (const f of files) {
+    const full = String((f && f.name) || '');
+    if (!full.startsWith(prefix)) continue;
+    const rel = full.slice(prefix.length);
+    if (!rel || rel.includes('/') || !/\.bin$/i.test(rel)) continue;
+    const stem = rel.replace(/\.bin$/i, '');
+    if (packs.some((p) => p.name === stem)) continue;
+    const info = DIR_PACK_INFO[stem.toLowerCase()] || {};
+    const size = Number((f && f.size) || 0);
+    const url = `${parts.baseUrl}${encodeURIComponent(rel)}`;
+    packs.push({
+      name: stem,
+      title: info.title || stem,
+      description: info.desc || (size ? `ZVLOOK01 滤镜包 · ${Math.round(size / 1024)} KB` : 'ZVLOOK01 滤镜包'),
+      file: url,
+      url,
+      size,
+      sha256: '',
+      tags: Array.isArray(info.tags) ? info.tags : [],
+    });
+  }
+  packs.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+  if (!packs.length) throw new Error('目录里没有 .bin 滤镜包');
+  return { name: '在线滤镜库', description: '', packs };
+}
 
 function jsdelivrForRaw(rawUrl) {
   // raw.githubusercontent.com/user/repo/branch/path -> cdn.jsdelivr.net/gh/user/repo@branch/path
@@ -65,11 +127,21 @@ export function resolveLibraryUrls(rawInput) {
   }
 
   if (host === 'cdn.jsdelivr.net') {
-    // jsDelivr 地址原样优先，再补一个 raw.githubusercontent 回退
-    const urls = [u.href];
-    const m = u.pathname.match(/^\/gh\/([^/]+)\/([^/@]+)@([^/]+)\/(.+)$/);
-    if (m) urls.push(`https://raw.githubusercontent.com/${m[1]}/${m[2]}/${m[3]}/${m[4]}`);
-    return urls;
+    // .json 直链原样请求；目录（如 .../packs/）先尝试目录下 index.json，再回退 raw。
+    if (u.pathname.toLowerCase().endsWith('.json')) {
+      const urls = [u.href];
+      const m = u.pathname.match(/^\/gh\/([^/]+)\/([^/@]+)@([^/]+)\/(.+)$/);
+      if (m) urls.push(`https://raw.githubusercontent.com/${m[1]}/${m[2]}/${m[3]}/${m[4]}`);
+      return urls;
+    }
+    const parts = jsdelivrDirParts(input);
+    if (parts) {
+      return [
+        `${parts.baseUrl}index.json`,
+        `https://raw.githubusercontent.com/${parts.user}/${parts.repo}/${parts.branch}/${parts.dir}index.json`,
+      ];
+    }
+    return [u.href];
   }
 
   if (u.pathname.toLowerCase().endsWith('.json')) return [u.href];
@@ -148,6 +220,20 @@ export async function fetchLibraryIndex(rawInput) {
       continue;
     }
     return { indexUrl: url, ...normalized };
+  }
+  // jsDelivr packs 目录（无 index.json）回退：通过 jsDelivr data API 列出目录内 .bin 文件
+  const parts = jsdelivrDirParts(rawInput);
+  if (parts) {
+    try {
+      const resp = await httpRequest({ method: 'GET', url: parts.apiUrl, timeoutMs: LutConfig.library.timeoutMs });
+      if (!resp.ok) throw new Error(resp.error || `HTTP ${resp.status}`);
+      const data = JSON.parse(resp.text);
+      const manifest = manifestFromJsdelivrFlat(parts, data);
+      const normalized = normalizeManifest(manifest, parts.baseUrl);
+      return { indexUrl: parts.apiUrl, ...normalized };
+    } catch (e) {
+      lastError = `${lastError || 'index.json 不存在'}；目录列表失败：${e.message || e}`;
+    }
   }
   throw new Error(lastError || '滤镜库加载失败');
 }

@@ -1,6 +1,6 @@
 # camera-module · 导图与LUT（A7C FW 2.03 机身模组）
 
-Sony ILCE-7C（A7C）固件 **2.03** 的 SMOD v2 模块：把原「文件共享」的 DLNA RAW 导图补丁与 `edwardvon/a7c_custom_lut` 的 LUTMGR 7790 网页管理合并成一个模块，**一个开关同时管理 DLNA RAW 补丁与 7790 LUT 管理**，默认免口令。
+Sony ILCE-7C（A7C）固件 **2.03** 的 SMOD v2 模块：把原「文件共享」的 DLNA RAW 导图补丁、`edwardvon/a7c_custom_lut` 的 LUTMGR 7790 网页管理与 PHONELINK 蓝牙唤醒合并成一个模块，**一个开关同时管理 DLNA RAW 补丁、7790 LUT 管理与 BLE 唤醒**，默认免口令。
 
 > 部署步骤、验收、回滚请看仓库根目录 **[AI_DEPLOY.md](../AI_DEPLOY.md)**；开发/版本演进细节见 [`docs/DEVELOPMENT_NOTES.md`](docs/DEVELOPMENT_NOTES.md)。
 
@@ -8,7 +8,7 @@ Sony ILCE-7C（A7C）固件 **2.03** 的 SMOD v2 模块：把原「文件共享�
 
 | 文件 | 说明 |
 | --- | --- |
-| `release/导图与LUT.mod` | 相机模块，49,808 B，SHA-256 `0f837161e7ad4b39457158c46eff0016ca36576e197aeda58f55bc690249d300`（修复 OFF 卡死版，OFF/ON 待真机复测） |
+| `release/导图与LUT.mod` | 相机模块，53,424 B，SHA-256 `f2eadaa9df3250063f2524ea782ca76f1d959227776c37303887dc67fff60591`（含 PHONELINK 路线 B 蓝牙唤醒与既有 DLNA/LUT 功能） |
 | `SD卡/ZVC/INDEX.HTM` `APP.JS` `STYLE.CSS` | 7790 网页管理页静态资源（必须保持大写文件名），放到 SD 卡根目录 `ZVC` |
 | `SD卡/ZVC/` | 用户的 `ZVLOOK01` `.bin` 包直接放同一目录（最多 18 个，单包 ≤64 KiB；相机内路径如 `B:/ZVC/*.bin`，盘符由挂载位探测） |
 | `release/dlna_mod.report.md` | mt2mod 构建与重定位报告 |
@@ -21,7 +21,8 @@ Sony ILCE-7C（A7C）固件 **2.03** 的 SMOD v2 模块：把原「文件共享�
 3. 把 `SD卡/ZVC/INDEX.HTM`、`APP.JS`、`STYLE.CSS` 复制到 SD 卡根目录 `ZVC\`（不要建 `LUTS` 子目录；LUT 包直接放在同目录）。
 4. 插卡开机，确认模块「导图与LUT」启用；手机/电脑连相机热点，打开 `http://192.168.122.1:7790/`（以实际网关为准），应免口令自动列出包。
 5. 相机进入「发送到智能手机 → 在智能手机上选择」后，DLNA 64321 与 RAW 导图可用。
-6. 若开机卡死：关机拔卡，移走 `E:\mods\导图与LUT.mod` 即可回滚。
+6. 蓝牙唤醒（配合 App v0.3.9+）：相机开启「网络 → 蓝牙」（可先在手机系统蓝牙配对相机），App 连接页点「蓝牙唤醒并连接」或贴 FeliCa 标签自动回退；App 订阅 `CC05/CC01/CC02` 后模组通过运行期 BLE 写钩子触发传输界面与热点，再读 `CC06/CC07` 凭据连接 Wi‑Fi。
+7. 若开机卡死：关机拔卡，移走 `E:\mods\导图与LUT.mod` 即可回滚。
 
 ## 可选口令
 
@@ -32,7 +33,7 @@ Sony ILCE-7C（A7C）固件 **2.03** 的 SMOD v2 模块：把原「文件共享�
 
 - 模块只做**运行时内存补丁**（DLNA 两处补丁）与 **SD `ZVC` 目录读写**，**不写系统分区/flash/启动链**；重启即恢复原厂。
 - 已验证：zig 交叉编译、NEON/禁用指令审计、mt2mod 静态自检、主机侧单测（DTA 长/短名、挂载位过滤、arena_free 等）、`APP.JS` 语法检查。
-- 最新版 49,808 B `0f837161…` 修复了「模块 OFF 卡死」的 `arena_free` 死循环；**待真机复测 OFF/ON 切换**。
+- 最新版 53,424 B `f2eadaa9…` 在既有 DLNA/LUT 功能上加入 `src/pl_link.c`（PHONELINK 路线 B：运行期自装 `libInfraBluetoothLowEnergy.so+0x2523c` BLE 写钩子，无 SMOD BLE hook）；主机侧与构建校验通过。
 - 历史问题与修复记录见 `docs/DEVELOPMENT_NOTES.md`。
 
 ## 构建（开发者）

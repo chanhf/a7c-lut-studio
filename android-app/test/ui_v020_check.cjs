@@ -339,7 +339,7 @@ async function launchPage(browser, viewport) {
   check('右上角设置页打开', info.settingsVisible && info.tabsActive === 0);
   check('设置页隐藏全局顶栏与 tab 栏', info.topDisplay === 'none' && info.tabsDisplay === 'none', `top=${info.topDisplay} tabs=${info.tabsDisplay}`);
   check('设置页已移除「界面修改包」卡片与入口', !info.cardTitles.includes('界面修改包（免安卓环境）') && !info.hasUiImport, info.cardTitles.join('|'));
-  check('设置页包含滤镜库地址', info.url.includes('cdn.jsdelivr.net/gh/chanhf/zvc-lut-library@main/index.json'), info.url);
+  check('设置页包含滤镜库地址', info.url.includes('cdn.jsdelivr.net/gh/chanhf/zvlook-curves@main/packs/'), info.url);
   check('设置页包含 7790 与 DLNA 64321 地址', info.camIp === '192.168.122.1' && info.camPort === '7790' && info.dlIp === '192.168.122.1' && info.dlPort === '64321', JSON.stringify(info));
   check('设置页挂载调试日志组件', info.debug);
   await page.click('lut-settings [data-role="camTest"]');

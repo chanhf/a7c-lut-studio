@@ -4,12 +4,16 @@
 // ============================================================
 export const LutConfig = {
   appName: '索创',
-  version: '0.3.8',
+  version: '0.3.11',
   author: 'Evan',
 
   // 默认走 jsDelivr CDN（GitHub raw 在国内常被墙/超时）。
-  // 支持：index.json 直链 / Cloudflare Pages 根地址 / GitHub 仓库、tree、blob、raw 链接（自动转 jsDelivr + raw 回退）。
-  defaultLibraryUrl: 'https://cdn.jsdelivr.net/gh/chanhf/zvc-lut-library@main/index.json',
+  // 支持：index.json 直链 / packs 目录 / Cloudflare Pages 根地址 / GitHub 仓库、tree、blob、raw 链接（自动转 jsDelivr + raw 回退）。
+  defaultLibraryUrl: 'https://cdn.jsdelivr.net/gh/chanhf/zvlook-curves@main/packs/',
+  legacyLibraryUrls: [
+    'https://cdn.jsdelivr.net/gh/chanhf/zvc-lut-library@main/index.json',
+    'https://raw.githubusercontent.com/chanhf/zvc-lut-library/main/index.json',
+  ],
 
   preview: {
     asset: './assets/monitor.jpg',          // sRGB 回退/占位预览图

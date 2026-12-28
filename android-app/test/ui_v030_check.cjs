@@ -1,4 +1,4 @@
-// v0.3.0 静态回归：蓝牙唤醒清理 / 5GHz 频段优先 / 监看源 flags=1 无损格式 / 版本号
+// v0.3.11 静态回归：蓝牙唤醒恢复 / 5GHz 频段优先 / 监看源 flags=1 无损格式 / 版本号
 // 运行：node test/ui_v030_check.cjs
 const fs = require('fs');
 const path = require('path');
@@ -61,25 +61,41 @@ function read(rel) { return fs.readFileSync(path.join(ROOT, rel), 'utf8'); }
     && icon.readUInt32BE(16) === 192 && icon.readUInt32BE(20) === 192 && icon.length > 2000,
     `bytes=${icon.length}`);
 
-  check('SonyBleWake.java 已删除且 Java 不再引用 BLE 桥', !fs.existsSync(path.join(javaDir, 'SonyBleWake.java')) && !/SonyBleWake|bleWake|pendingBle|onBleWake|onBleLog/.test(main), '');
-  check('Manifest 已移除蓝牙与精确定位权限，保留 Wi-Fi 连接权限',
-    !/BLUETOOTH|ACCESS_FINE_LOCATION|bluetooth_le/.test(manifest)
+  check('v0.3.11 已恢复蓝牙唤醒：SonyBleWake 存在且 Java 桥接 BLE 回调',
+    fs.existsSync(path.join(javaDir, 'SonyBleWake.java'))
+    && /SonyBleWake/.test(main) && /bleWake/.test(main) && /pendingBleId/.test(main)
+    && /onBleWake/.test(main) && /onBleLog/.test(main), '');
+  check('Manifest 已恢复蓝牙与精确定位权限，保留 Wi-Fi 连接权限',
+    /BLUETOOTH_SCAN/.test(manifest) && /BLUETOOTH_CONNECT/.test(manifest)
+    && /ACCESS_FINE_LOCATION/.test(manifest) && /bluetooth_le/.test(manifest)
     && /CHANGE_NETWORK_STATE/.test(manifest) && /NEARBY_WIFI_DEVICES/.test(manifest), '');
-  check('连接页与前端桥已移除蓝牙按钮/唤醒流程',
-    !/data-role="ble"/.test(connectJs) && !/bleWakeAndConnect|bleWake|onBle|ble-log/.test(connectJs + cameraLinkJs + bridgeJs),
-    '');
+  check('连接页与前端桥已恢复蓝牙按钮/唤醒流程',
+    /data-role="ble"/.test(connectJs) && /bleWakeAndConnect/.test(connectJs)
+    && /bleWake/.test(cameraLinkJs) && /onBleWake/.test(bridgeJs) && /onBleLog/.test(bridgeJs)
+    && /ble-log/.test(connectJs), '');
   check('连接页提示优先使用 5GHz 频段',
     /5GHz/.test(connectJs) && /优先 5GHz/.test(cameraLinkJs), '');
+  const libraryJs = read('app/src/main/assets/www/js/core/library.js');
+  check('内置默认在线滤镜库改为 zvlook-curves@main/packs 目录，并自动迁移旧默认地址',
+    /defaultLibraryUrl:\s*'https:\/\/cdn\.jsdelivr\.net\/gh\/chanhf\/zvlook-curves@main\/packs\/'/.test(config)
+    && /legacyLibraryUrls/.test(config) && /legacyUrls\.includes\(storedLibraryUrl\)/.test(storeJs)
+    && /manifestFromJsdelivrFlat/.test(libraryJs) && /data\.jsdelivr\.com\/v1\/package\/gh/.test(libraryJs), '');
+  check('连接页蓝牙提示文案已精简（不超过 45 字，避免提示框过高）',
+    (() => {
+      const m = connectJs.match(/<span class="lut-hint">([^<]+)<\/span>/);
+      const t = m ? m[1].trim() : '';
+      return t.length > 0 && t.length <= 45 && /蓝牙/.test(t) && /5GHz/.test(t) && /NFC/.test(t);
+    })(), '');
   check('原生层实现 5GHz 优先（API 34 首选频率 / API 31 仅 5GHz 回退）',
     /setPreferredChannelsFrequenciesMhz/.test(main) && /setBand\(ScanResult\.WIFI_BAND_5_GHZ\)/.test(main)
     && /requestCameraWifi\(id, s, pwd, false\)/.test(main) && /is5GHzBandSupported/.test(main),
     '');
   check('原生层记录连接频段并拼接到返回消息',
     /currentWifiFrequency/.test(main) && /bandLabel/.test(main) && /" · " \+ band/.test(main), '');
-  check('版本号统一为 0.3.8 / versionCode 20',
-    /versionCode="20"/.test(manifest) && /versionName="0\.3\.8"/.test(manifest)
-    && /id="app-version">v0\.3\.8</.test(html) && /version:\s*'0\.3\.8'/.test(config)
-    && /VersionName = '0\.3\.8'/.test(build) && /VersionCode = 20/.test(build), '');
+  check('版本号统一为 0.3.11 / versionCode 23',
+    /versionCode="23"/.test(manifest) && /versionName="0\.3\.11"/.test(manifest)
+    && /id="app-version">v0\.3\.11</.test(html) && /version:\s*'0\.3\.11'/.test(config)
+    && /VersionName = '0\.3\.11'/.test(build) && /VersionCode = 23/.test(build), '');
   const dlnaJs = fs.readFileSync(path.join(ROOT, 'app/src/main/assets/www/js/core/dlna.js'), 'utf8');
   check('DLNA 走机身原厂协议：X_GetPushRoot + ContentDirectory Browse，不再调用 X_GetContentList',
     /XPushList:1#X_GetPushRoot/.test(dlnaJs) && /contentDirectoryBrowse\(/.test(dlnaJs)

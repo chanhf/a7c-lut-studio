@@ -8,6 +8,7 @@ const pendingPick = new Map();
 const pendingDownload = new Map();
 const pendingQr = new Map();
 const pendingWifi = new Map();
+const pendingBle = new Map();
 const pendingFileAction = new Map();
 const pendingUiImport = new Map();
 const pendingUiClear = new Map();
@@ -106,6 +107,23 @@ if (typeof window !== 'undefined' && !window.__lutNative) {
       pendingWifi.delete(id);
       pending.resolve({ ok: !!ok, message: message || '' });
     },
+    onBleLog(id, message) {
+      try {
+        document.dispatchEvent(new CustomEvent('a7clut:ble-log', { detail: { id: id || '', message: message || '' } }));
+      } catch (_) {}
+    },
+    onBleWake(id, ok, ssid, password, message, code) {
+      const pending = pendingBle.get(id);
+      if (!pending) return;
+      pendingBle.delete(id);
+      pending.resolve({
+        ok: !!ok,
+        ssid: ssid || '',
+        password: password || '',
+        message: message || '',
+        code: Number(code) || 0,
+      });
+    },
     onFileAction(id, ok, action, name, message) {
       const pending = pendingFileAction.get(id);
       if (!pending) return;
@@ -144,6 +162,23 @@ export function pullPendingNfc() {
   } catch (_) {}
   if (window.__lastNfcPayload && !window.__lastNfcConsumed) return window.__lastNfcPayload;
   return null;
+}
+
+/** 蓝牙唤醒相机热点（BLE 8000CC00）：进度走 a7clut:ble-log 事件，返回 {ok,ssid,password,message,code} */
+export function bleWake() {
+  if (!hasNativeBridge() || typeof window.AndroidLut.bleWake !== 'function') {
+    return Promise.resolve({ ok: false, ssid: '', password: '', message: '当前环境不支持蓝牙唤醒（需在 Android App 内使用）', code: -1 });
+  }
+  return new Promise((resolve) => {
+    const id = nextId('ble');
+    pendingBle.set(id, { resolve });
+    try {
+      window.AndroidLut.bleWake(id);
+    } catch (e) {
+      pendingBle.delete(id);
+      resolve({ ok: false, ssid: '', password: '', message: `蓝牙唤醒调用失败：${e.message || e}`, code: -1 });
+    }
+  });
 }
 
 /** Android 10+ 用 WifiNetworkSpecifier 直接连接相机热点并绑定相机网络；无该桥时回退 wifiConnect */

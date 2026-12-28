@@ -102,6 +102,7 @@ public class MainActivity extends Activity {
     private static final int REQ_CAMERA_PERM = 1002;
     private static final int REQ_QR = 1003;
     private static final int REQ_WIFI = 1004;
+    private static final int REQ_BLE_PERM = 1005;
     private static final int REQ_UI_ZIP = 1006;
     private static final int MAX_PICK_BYTES = 8 * 1024 * 1024;
     private static final int MAX_CUSTOM_IMAGE_SIDE = 1920; // 本地导入预览图不做文件大小限制：原生采样解码后缩到安全尺寸
@@ -118,6 +119,8 @@ public class MainActivity extends Activity {
     private String pendingQrId = null;
     private String pendingWifiId = null;
     private String pendingWifiSsid = "";
+    private SonyBleWake bleWake = null;
+    private String pendingBleId = null;
     private ConnectivityManager.NetworkCallback wifiNetworkCallback = null;
     private Network cameraNetwork = null;
 
@@ -332,6 +335,19 @@ public class MainActivity extends Activity {
             boolean granted = grantResults != null && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
             if (granted) launchQrScanner();
             else if (pendingQrId != null) deliverQr(pendingQrId, false, "", "没有相机权限，无法扫码");
+        } else if (requestCode == REQ_BLE_PERM) {
+            String id = pendingBleId;
+            pendingBleId = null;
+            if (id == null) return;
+            List<String> stillMissing = new ArrayList<>();
+            if (Build.VERSION.SDK_INT >= 31) {
+                if (checkSelfPermission("android.permission.BLUETOOTH_SCAN") != PackageManager.PERMISSION_GRANTED) stillMissing.add("BLUETOOTH_SCAN");
+                if (checkSelfPermission("android.permission.BLUETOOTH_CONNECT") != PackageManager.PERMISSION_GRANTED) stillMissing.add("BLUETOOTH_CONNECT");
+            } else {
+                if (checkSelfPermission("android.permission.ACCESS_FINE_LOCATION") != PackageManager.PERMISSION_GRANTED) stillMissing.add("ACCESS_FINE_LOCATION");
+            }
+            if (stillMissing.isEmpty()) startBleWake(id);
+            else deliverBle(id, false, "", "", "没有蓝牙权限（" + stillMissing + "），请在系统设置中允许「附近设备」权限后重试", -1);
         }
     }
 
@@ -536,6 +552,57 @@ public class MainActivity extends Activity {
         runOnUi(() -> evalJs(js));
     }
 
+    private void deliverBle(String id, boolean ok, String ssid, String password, String message, int code) {
+        String js = "window.__lutNative&&window.__lutNative.onBleWake&&window.__lutNative.onBleWake("
+                + JSONObject.quote(id == null ? "" : id) + "," + (ok ? "true" : "false") + ","
+                + JSONObject.quote(ssid == null ? "" : ssid) + ","
+                + JSONObject.quote(password == null ? "" : password) + ","
+                + JSONObject.quote(message == null ? "" : message) + "," + code + ")";
+        runOnUi(() -> evalJs(js));
+    }
+
+    private void deliverBleLog(String id, String message) {
+        String js = "window.__lutNative&&window.__lutNative.onBleLog&&window.__lutNative.onBleLog("
+                + JSONObject.quote(id == null ? "" : id) + "," + JSONObject.quote(message == null ? "" : message) + ")";
+        runOnUi(() -> evalJs(js));
+    }
+
+    private void requestBleAndWake(final String id) {
+        if (id == null || id.isEmpty()) return;
+        List<String> need = new ArrayList<>();
+        if (Build.VERSION.SDK_INT >= 31) {
+            if (checkSelfPermission("android.permission.BLUETOOTH_SCAN") != PackageManager.PERMISSION_GRANTED) need.add("android.permission.BLUETOOTH_SCAN");
+            if (checkSelfPermission("android.permission.BLUETOOTH_CONNECT") != PackageManager.PERMISSION_GRANTED) need.add("android.permission.BLUETOOTH_CONNECT");
+        } else {
+            if (checkSelfPermission("android.permission.ACCESS_FINE_LOCATION") != PackageManager.PERMISSION_GRANTED) need.add("android.permission.ACCESS_FINE_LOCATION");
+        }
+        if (!need.isEmpty()) {
+            pendingBleId = id;
+            requestPermissions(need.toArray(new String[0]), REQ_BLE_PERM);
+            return;
+        }
+        startBleWake(id);
+    }
+
+    private void startBleWake(final String id) {
+        if (bleWake != null) {
+            try { bleWake.cancel(); } catch (Throwable ignored) {}
+            bleWake = null;
+        }
+        logDebug("BLE 唤醒开始 id=" + id);
+        deliverBleLog(id, "开始蓝牙唤醒流程…");
+        bleWake = new SonyBleWake(this, new SonyBleWake.Listener() {
+            @Override public void onLog(String msg) {
+                deliverBleLog(id, msg);
+            }
+
+            @Override public void onResult(boolean ok, String ssid, String password, String message, int code) {
+                deliverBle(id, ok, ssid, password, message, code);
+            }
+        });
+        bleWake.start();
+    }
+
     private void runOnUi(Runnable r) {
         if (Looper.myLooper() == Looper.getMainLooper()) r.run();
         else new Handler(Looper.getMainLooper()).post(r);
@@ -610,6 +677,11 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (bleWake != null) {
+            try { bleWake.cancel(); } catch (Throwable ignored) {}
+            bleWake = null;
+        }
+        pendingBleId = null;
         releaseCameraWifi();
         if (webView != null) {
             try {
@@ -826,6 +898,22 @@ public class MainActivity extends Activity {
         public void downloadUrl(String id, String url, String fileName, String headersJson) {
             if (ioExecutor == null) return;
             ioExecutor.execute(() -> doDownload(id, url, fileName, headersJson));
+        }
+
+        /** 蓝牙唤醒相机热点：进度回调 onBleLog(id, message)，结果回调 onBleWake(id, ok, ssid, password, message, code) */
+        @JavascriptInterface
+        public void bleWake(final String id) {
+            runOnUi(() -> {
+                if (pendingBleId != null) {
+                    deliverBle(pendingBleId, false, "", "", "cancelled", -1);
+                    pendingBleId = null;
+                }
+                if (bleWake != null) {
+                    try { bleWake.cancel(); } catch (Throwable ignored) {}
+                    bleWake = null;
+                }
+                requestBleAndWake(id);
+            });
         }
 
         /** 调起原生扫码页（Camera2 + ZXing）读取相机 Wi-Fi 二维码，结果回调 onQrScan(id, ok, text, error) */

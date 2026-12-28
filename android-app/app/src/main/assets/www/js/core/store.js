@@ -42,7 +42,12 @@ function write(key, value) {
 class LutStore extends EventTarget {
   constructor() {
     super();
-    this.libraryUrl = readString(LutConfig.storage.libraryUrl, LutConfig.defaultLibraryUrl);
+    const storedLibraryUrl = readString(LutConfig.storage.libraryUrl, '');
+    const legacyUrls = Array.isArray(LutConfig.legacyLibraryUrls) ? LutConfig.legacyLibraryUrls : [];
+    this.libraryUrl = (!storedLibraryUrl || legacyUrls.includes(storedLibraryUrl))
+      ? LutConfig.defaultLibraryUrl
+      : storedLibraryUrl;
+    if (storedLibraryUrl && storedLibraryUrl !== this.libraryUrl) write(LutConfig.storage.libraryUrl, this.libraryUrl);
     this.strength = Math.max(0, Math.min(1, readNumber(LutConfig.storage.strength, LutConfig.preview.defaultStrength)));
     // 原图对比只作为本次会话的临时查看状态，不跨重启保留，避免重开后误以为 LUT/强度不生效
     this.compare = false;

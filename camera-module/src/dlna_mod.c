@@ -27,6 +27,9 @@ extern i32 lut_web_start(char *ip_out, u32 ip_cap, char *token_out,
                          u32 token_cap);
 extern void lut_web_stop(void);
 extern void lut_web_pump(void);
+extern void pl_link_on(void);
+extern void pl_link_off(void);
+extern void pl_link_pump(void);
 
 #define SYS_READ   3
 #define SYS_WRITE  4
@@ -286,6 +289,9 @@ static u32 g_lut_tick;
  * 启动失败每秒重试；启动后推进非阻塞 HTTP 状态机。 */
 void lut_pump_hook(void)
 {
+    /* PHONELINK 路线 B：BLE 写回调 pending → UI 线程调起原厂「发送到智能手机」视图/热点。
+     * 始终先跑（独立于 LUT 网页开关）；空闲无 pending 时仅一次 volatile 读。 */
+    pl_link_pump();
     if (!g_lut_enabled)
         return;
     if (!g_lut_started) {
@@ -328,12 +334,14 @@ int dlna_mod_on(int arg)
         g_lut_last_try = 0u;
         g_lut_err_logged = 0u;
     }
+    pl_link_on();
     return 3;   /* r0 & 3 != 0 → active */
 }
 
 int dlna_mod_off(int arg)
 {
     (void)arg;
+    pl_link_off();
     g_lut_enabled = 0u;
     if (g_lut_started) {
         lut_web_stop();

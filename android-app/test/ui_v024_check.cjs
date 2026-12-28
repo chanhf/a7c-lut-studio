@@ -123,13 +123,13 @@ async function openConnect(page) {
     await page.click('#btn-settings');
     await page.waitForSelector('lut-settings .lut-about');
     const about = await page.evaluate(() => document.querySelector('lut-settings .lut-about')?.textContent.replace(/\s+/g, ' ').trim());
-    check('顶栏版本号 v0.3.8 且品牌副标题已移除', info.version === 'v0.3.8' && !info.hasSub, JSON.stringify(info));
-    check('设置页关于显示「索创 v0.3.8 · 作者：Evan」', /索创 v0\.3\.8/.test(about || '') && /作者：Evan/.test(about || ''), about);
+    check('顶栏版本号 v0.3.11 且品牌副标题已移除', info.version === 'v0.3.11' && !info.hasSub, JSON.stringify(info));
+    check('设置页关于显示「索创 v0.3.11 · 作者：Evan」', /索创 v0\.3\.11/.test(about || '') && /作者：Evan/.test(about || ''), about);
     check('C 场景无 pageerror / console.error', errors.length === 0, errors.join(' | '));
     await context.close();
   }
 
-  // E. 相机 NFC 是无 NDEF 的 FeliCa 标签：冷启动也进入连接页，提示需改用二维码/手动连接（不再触发蓝牙唤醒）
+  // E. 相机 NFC 是无 NDEF 的 FeliCa 标签：冷启动进入连接页并自动走蓝牙唤醒（v0.3.11 恢复）
   {
     const { context, page, errors } = await newPage(browser, () => {
       const payload = JSON.stringify({
@@ -139,28 +139,27 @@ async function openConnect(page) {
       });
       window.__mockState.pendingNfc = payload;
     });
-    await page.waitForSelector('lut-transfer-connect [data-role="qr"]', { state: 'visible', timeout: 12000 });
     await page.waitForFunction(() => {
-      const e = document.querySelector('lut-transfer-connect [data-role="linkError"]');
-      return e && !e.hidden && /没有 Wi-Fi 连接信息/.test(e.textContent || '');
-    }, { timeout: 6000 });
+      const g = document.querySelector('lut-transfer-gallery');
+      return g && g.offsetParent !== null && g.querySelectorAll('.lut-photo-card').length === 3
+        && g.querySelector('[data-role="reading"]')?.hidden === true;
+    }, { timeout: 12000 });
     const info = await page.evaluate(() => {
       const log = window.__mockLog || [];
       const logs = (window.LutLog?.getLogs ? window.LutLog.getLogs() : []).map((x) => `${x.component}:${x.action}:${x.detail || ''}`);
       return {
         ble: log.filter((x) => x.kind === 'bleWake'),
         join: log.filter((x) => x.kind === 'joinWifi'),
-        error: document.querySelector('lut-transfer-connect [data-role="linkError"]')?.textContent.trim() || '',
         logs,
         version: document.querySelector('#app-version')?.textContent.trim(),
       };
     });
-    check('NFC 无 NDEF 的 FeliCa 标签冷启动进入连接页并提示改用二维码/手动连接',
-      info.ble.length === 0 && info.join.length === 0 && /没有 Wi-Fi 连接信息/.test(info.error) && /蓝牙唤醒已移除/.test(info.error) && info.logs.some((x) => x.includes('app:NFC 拉起')),
-      JSON.stringify({ ble: info.ble, join: info.join, error: info.error, logs: info.logs.filter((x) => x.includes('NFC') || x.includes('nfc')).slice(0, 4) }));
-    check('FeliCa 标签不会调用蓝牙或自动连热点', info.ble.length === 0 && info.join.length === 0, JSON.stringify({ ble: info.ble, join: info.join }));
-    check('NFC 日志包含 tech=NfcF、cameraFeliCa 与 noCredential 标记',
-      info.logs.some((x) => x.includes('nfc.tag') && x.includes('tech=NfcF')) && info.logs.some((x) => x.includes('nfc.cameraFeliCa')) && info.logs.some((x) => x.includes('transfer-connect:nfc.noCredential')), '');
+    check('NFC 无 NDEF 的 FeliCa 标签冷启动进入连接页并自动触发蓝牙唤醒',
+      info.ble.length >= 1 && info.join.some((j) => j.ssid === 'DIRECT-BLE:ILCE-7C') && info.logs.some((x) => x.includes('app:NFC 拉起')),
+      JSON.stringify({ ble: info.ble, join: info.join }));
+    check('FeliCa 标签已恢复蓝牙唤醒并连上热点', info.ble.length >= 1 && info.join.length >= 1, JSON.stringify({ ble: info.ble, join: info.join }));
+    check('NFC 日志包含 tech=NfcF、cameraFeliCa 与 bleTrigger 标记',
+      info.logs.some((x) => x.includes('nfc.tag') && x.includes('tech=NfcF')) && info.logs.some((x) => x.includes('nfc.cameraFeliCa')) && info.logs.some((x) => x.includes('transfer-connect:nfc.bleTrigger')), '');
     check('E 场景无 pageerror / console.error', errors.length === 0, errors.join(' | '));
     await context.close();
   }
