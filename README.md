@@ -1,11 +1,12 @@
 # 索创 · A7C LUT Studio（Sony ILCE-7C / FW 2.03）
 
-把「相机 RAW 无线传图 + 机内 LUT 管理 + 手机滤镜预览」串起来的一套工具，仓库包含两个独立目录：
+把「相机 RAW 无线传图 + 机内 LUT 管理 + 手机滤镜预览」串起来的一套工具，仓库包含以下独立目录：
 
 | 目录 | 内容 | 运行位置 |
 | --- | --- | --- |
 | [`camera-module/`](camera-module/) | SMOD v2 机身模组 `导图与LUT.mod`（DLNA RAW 补丁 + 7790 LUT/SD 卡管理 + PHONELINK 蓝牙唤醒）源码、构建脚本、成品模块与 SD 卡网页 | Sony ILCE-7C（A7C），固件 **2.03** |
 | [`android-app/`](android-app/) | Android App「索创」完整工程：WebView 壳 + 本地 HTML5 自定义组件、LUT 预览渲染、DLNA 传图、NFC/扫码/蓝牙唤醒连热点（优先 5GHz）、在线滤镜库 | Android 7.0+ 手机 |
+| [`camera-module/wifi5g/`](camera-module/wifi5g/) | 扩展模组「5G解锁」`WiFi5G.mod`（A7C FW 2.03 解锁 5GHz Wi‑Fi 热点，0 hook 纯 Backup 写键）源码、构建脚本、成品模块与说明 | Sony ILCE-7C（A7C），固件 **2.03** |
 
 > 部署请直接看 **[AI_DEPLOY.md](AI_DEPLOY.md)**（给 AI 助手 / 人工都可照着做的分步部署说明）。
 > 遇到问题可在 `AI_DEPLOY.md` 的「排错」和「回滚」里按步骤处理。
@@ -14,9 +15,11 @@
 
 - **手机 App「索创」v0.3.11**（包名 `com.chanhf.a7clut`，versionCode 23，12,889,459 B，SHA-256 `efa8398a5f08d291773b0ff86dd569ac162bf4b7a65b9cadea75b0b5e21220f4`）。
 - **机身模组「导图与LUT.mod」**：53,424 B，SHA-256 `f2eadaa9df3250063f2524ea782ca76f1d959227776c37303887dc67fff60591`（新增 PHONELINK 路线 B 蓝牙唤醒；与 App v0.3.9+ 配套）。
+- **扩展模组「5G解锁」v3（`WiFi5G.mod`）**：996 B，SHA-256 `7099be580ced8f0ab240b72c94aca1b859a08a3933a31d4324bfa0b25b6debc6`（0 hook 纯 Backup 写键；A7C 2.03 解锁 5GHz 热点与「Wi‑Fi 频段」菜单，实测 5GHz ch153 / 802.11ac；与 `导图与LUT.mod` 可并存）。
 
 ## 功能概览
 
+- **5GHz Wi‑Fi 解锁（可选扩展模组「5G解锁」）**：`camera-module/wifi5g/release/WiFi5G.mod` 与 `导图与LUT.mod` 相互独立可并存；启用后 A7C 2.03 的「发送到智能手机」热点可在 5GHz（实测 ch153，802.11ac）工作，并显示「Wi‑Fi 频段」菜单；关闭模块即按原值回滚。
 - **相机端「导图与LUT」**：一个模块开关同时管理 DLNA RAW 导图（64321）、LUT 7790 网页管理与 PHONELINK 蓝牙唤醒（BLE 写钩子触发打开相机热点）；默认免口令，可在 `SD卡/ZVC/CONFIG.TXT` 设置 6 位可选口令。
 - **手机 App「索创」**：
   - **传图**：连接相机（DLNA 64321）后边读边显示相机相册缩略图；支持日期二级菜单与正序/倒序、按日期按需只读（未读日期直接显示张数）、JPG/RAW 独占格式筛选（全部 / JPG / RAW）、JPG/RAW 多选批量下载、下载任务与已下载文件管理（点开 / 删除）。
@@ -53,6 +56,7 @@
 
 ## 版本亮点
 
+- **扩展模组「5G解锁」v3（2026-12-30）**：新增 `camera-module/wifi5g/release/WiFi5G.mod`（996 B，0 hook，13 个 Backup 键，真机实测 5GHz ch153 / 802.11ac）；方案移植自 **nolan2628/ZVE10-Plugin** `src/zvp_wifi5g.c`（GPL-3.0），详见 `camera-module/wifi5g/README.md`。
 - **v0.3.11**：默认在线滤镜库改为 `chanhf/zvlook-curves@main/packs/`（无 `index.json` 时自动走 jsDelivr 目录列表识别 `packs/*.bin`，VSCO1–5）；精简连接页说明/提示文字；新增 `library_dir_check.mjs` 与 `ui_v039_check.cjs` 13/13，全部回归通过。
 - **v0.3.10**：蓝牙轮询日志改为仅写 logcat，不再刷界面/状态行；相机传输界面唤醒后自动静默读热点凭据并优先连 5GHz。
 - **v0.3.9**：恢复蓝牙唤醒并连接（`SonyBleWake.java`、权限与前端按钮、FeliCa 自动回退）；配合新版模组 PHONELINK 路线 B，CC06/CC07 读取 SSID/密码后自动连热点。
@@ -80,7 +84,11 @@ a7c-lut-studio/
 │  ├─ src/                    # 模组 C / 汇编源码
 │  ├─ tools/                  # build_dlna_mod.py / test_arena_free.py
 │  ├─ offsets/maps_live35.txt # 构建会话内存映射
-│  └─ docs/DEVELOPMENT_NOTES.md
+│  ├─ docs/DEVELOPMENT_NOTES.md
+│  └─ wifi5g/                 # 扩展模组「5G解锁」（WiFi5G.mod 996 B）
+│     ├─ release/WiFi5G.mod
+│     ├─ tools/build_wifi5g_mod.py
+│     └─ README.md
 └─ android-app/               # 手机 App「索创」v0.3.11
    ├─ README.md
    ├─ app/                    # Android 工程源码（Java / Manifest / assets/www）
@@ -113,7 +121,7 @@ a7c-lut-studio/
 - **Zephyr73**：`SonyCompanion`（GPL-3.0，Sony BLE `8000CC00` 特征/协议流程参考；v0.3.9 恢复的 `SonyBleWake.java` 据其思路实现）
 - **edwardvon**：`a7c_custom_lut` 中 `phonelink` 路线 B（BLE 写钩子触发相机热点）参考
 - **chanhf**：`zvlook-curves`（默认在线滤镜库 `packs/*.bin`）
-- **nolan2628**：`ZVE10-Plugin`（GPL-3.0，参考）
+- **nolan2628**：`ZVE10-Plugin`（GPL-3.0）— 扩展模组「5G解锁」直接基于其 `src/zvp_wifi5g.c` 的 5GHz 开关方案适配 A7C FW 2.03（`0x01071C54` 频段菜单、`0x013E0061` 频段/信道、`0x00A5000B/0C` NVRAM 选择等）；亦为机身模组移植与格式思路参考
 - **chanhf**：`zvc-lut-library`（在线滤镜库模板/历史索引）
 - **HYPOXIC**：《Sony Camera BLE Control Protocol》技术文章
 - 特别感谢 **王总、郑星星儿、cmsang，以及 a7c 交流群开发者们** 夜以继日的开发和测试。

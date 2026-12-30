@@ -14,6 +14,11 @@ Sony ILCE-7C（A7C）固件 **2.03** 的 SMOD v2 模块：把原「文件共享�
 | `release/dlna_mod.report.md` | mt2mod 构建与重定位报告 |
 | `src/`、`tools/`、`offsets/` | 模组源码、构建与回归脚本、构建会话 maps |
 
+## 扩展模组「5G解锁」（wifi5g/）
+
+- [`wifi5g/`](wifi5g/) 为独立扩展模组「5G解锁」：`wifi5g/release/WiFi5G.mod`（996 B，SHA-256 `7099be58…`，0 hook 纯 Backup 写键），用于在 A7C FW 2.03 上解锁 5GHz Wi‑Fi 热点与「Wi‑Fi 频段」菜单（实测 5GHz ch153 / 802.11ac）。
+- 与 `导图与LUT.mod` 互不共用 hook，可同时放在 `E:\mods\`。方案移植自 **nolan2628/ZVE10-Plugin** `src/zvp_wifi5g.c`（GPL-3.0），原理、键位与回滚见 [`wifi5g/README.md`](wifi5g/README.md)。
+
 ## 部署（摘要）
 
 1. **先移除旧的 `E:\mods\文件共享.mod`**（与 `导图与LUT.mod` 共用 `libdl-2.11.2.so+0xbb0` 钩子，不能并存），备份到电脑而不是永久删除。
@@ -55,7 +60,7 @@ python tools\test_arena_free.py
 ## 上游致谢
 
 - **edwardvon**：[`a7c_custom_lut`](https://github.com/edwardvon/a7c_custom_lut)（GPL-3.0）— LUTMGR 7790 网页管理、LUT 管线/包格式与 DLNA RAW 两处补丁语义的上游。
-- **nolan2628**：[`ZVE10-Plugin`](https://github.com/nolan2628/ZVE10-Plugin)（GPL-3.0）— 移植与格式思路参考。
+- **nolan2628**：[`ZVE10-Plugin`](https://github.com/nolan2628/ZVE10-Plugin)（GPL-3.0）— 移植与格式思路参考；扩展模组「5G解锁」基于其 `src/zvp_wifi5g.c` 5GHz 开关方案适配。
 - **kalicyh**：[`ImagingEdge-Next`](https://github.com/kalicyh/ImagingEdge-Next)（MIT）— DLNA 协议流程参考。
 - **王总、郑星星儿、cmsang，以及 a7c 交流群开发者们** — 感谢他们夜以继日的开发和测试。
 

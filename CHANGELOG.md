@@ -1,5 +1,13 @@
 # 更新记录（CHANGELOG）
 
+## 扩展模组「5G解锁」v3 发布（2026-12-30）
+
+- **新增 A7C FW 2.03 5GHz Wi‑Fi 热点解锁模组**：`camera-module/wifi5g/release/WiFi5G.mod`（996 B，SHA-256 `7099be580ced8f0ab240b72c94aca1b859a08a3933a31d4324bfa0b25b6debc6`），0 hook、纯可逆 Backup 写键（`on()` 写 13 键 / `off()` 按原值回滚），与 `导图与LUT.mod` 互不共用 hook、可并存。
+- **写入键位**：`0x01071C54=01`（显示「Wi‑Fi 频段」菜单）、`0x013E0061=[02,FF]`（AP 5GHz/自动信道）、`0x00A5000B=02`、`0x00A5000C=16`（GO/STA NVRAM 选 CN 法规域），以及第三版追加的 9 个 5G 信道允许位 `0x013E0043..4B=01`（与 CN1/CN2 模板一致）。
+- **真机验证（ILCE-7C FW 2.03 / CH88601_AF1）**：注入后 bss `fail=0 / mismatch=0`，13 键回读一致（`rb_ch[9]` 全 `01`）；「发送到智能手机」热点经 PC `WlanScan` + `netsh wlan show networks mode=bssid` 确认 **5GHz / ch153 / 802.11ac**；SD 卡 `E:\mods\WiFi5G.mod` 已同步为第三版。
+- **排错记录**：首版调 `Bkup_Write` 因内部硬编码子系统 0x107 导致非 0x0107 键写入失败，改为直调 `libObj+0x1080B4` PLT `Backup_write(subsys, bkid, buf)`；第二版热点仍落在 2.4G ch1，定位为 AF1 特判清零的 `0x013E0043..4B` 使 `NsMiscRandomSelectFreq(powerMode=0, band=2)` 无有效信道，补写 9 个允许位后生效。
+- **上游致谢**：方案移植自 **nolan2628/ZVE10-Plugin** `src/zvp_wifi5g.c`（GPL-3.0）；A7C 2.03 适配为 0 hook 写键方案（未改机器码、未动 CautionConfig）。详见 `camera-module/wifi5g/README.md` 与根 `NOTICE.md`。
+
 ## v0.3.11 更新（2026-12-29）
 
 - **内置在线滤镜库改为 `zvlook-curves@main/packs/`**：`config.js` 默认地址改为 `https://cdn.jsdelivr.net/gh/chanhf/zvlook-curves@main/packs/`，并自动把旧默认 `zvc-lut-library/index.json` 迁移到新地址；`library.js` 在目录没有 `index.json` 时会调用 jsDelivr flat 文件列表 API，自动识别 `packs/*.bin`（VSCO1–5），生成带中文标题/说明/大小的滤镜库列表并直接下载整包。
