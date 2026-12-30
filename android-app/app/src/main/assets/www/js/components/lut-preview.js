@@ -39,7 +39,7 @@ export class LutPreview extends HTMLElement {
     this._sendConfirmData = null;
     this._zoomOpen = false;
     this._zoomMagnified = false;
-    this._zoomFilterAt = 0;
+    this._zoomCompareAt = 0;
     this._zoomControlAt = 0;
     this._suppressStageClickUntil = 0;
     this._debounceStart = 0;
@@ -74,7 +74,7 @@ export class LutPreview extends HTMLElement {
           <span class="lut-stage-tag" data-role="stageTag" hidden></span>
           <span class="lut-zoom-hint" data-role="zoomHint" hidden>点击图片放大</span>
           <button type="button" class="lut-zoom-close" data-role="zoomClose" aria-label="退出放大">✕</button>
-          <button type="button" class="lut-zoom-filter" data-role="zoomFilter" aria-label="点击包名关闭预览" title="点击包名关闭预览">原图</button>
+          <button type="button" class="lut-zoom-compare" data-role="zoomCompare" aria-pressed="false" aria-label="对比原图" title="对比原图">对比</button>
           <button type="button" class="lut-zoom-close-btn" data-role="zoomCloseBtn" aria-label="关闭预览">关闭预览</button>
           <span class="lut-zoom-tip" data-role="zoomTip">点击图片切换 2× 放大</span>
           <div class="lut-stage-msg" data-role="msg">加载预览图…</div>
@@ -123,7 +123,7 @@ export class LutPreview extends HTMLElement {
       zoomHint: this.querySelector('[data-role="zoomHint"]'),
       zoomClose: this.querySelector('[data-role="zoomClose"]'),
       zoomCloseBtn: this.querySelector('[data-role="zoomCloseBtn"]'),
-      zoomFilter: this.querySelector('[data-role="zoomFilter"]'),
+      zoomCompare: this.querySelector('[data-role="zoomCompare"]'),
       zoomTip: this.querySelector('[data-role="zoomTip"]'),
       msg: this.querySelector('[data-role="msg"]'),
       pack: this.querySelector('[data-role="pack"]'),
@@ -183,20 +183,20 @@ export class LutPreview extends HTMLElement {
       logInfo('preview', '点击恢复默认预览图');
       this._resetMonitor();
     });
-    this._els.zoomFilter.addEventListener('pointerdown', (e) => {
+    this._els.zoomCompare.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
     });
-    this._onZoomFilterTap = (e) => {
+    this._onZoomCompareTap = (e) => {
       if (e && e.cancelable) e.preventDefault();
       e.stopPropagation();
       const now = Date.now();
-      if (now - this._zoomFilterAt < 350) return;
-      this._zoomFilterAt = now;
-      logInfo('preview', '点击包名标签关闭预览');
-      this._closeZoom();
+      if (now - this._zoomCompareAt < 350) return;
+      this._zoomCompareAt = now;
+      logInfo('preview', '放大页切换原图对比', store.compare ? '关闭对比' : '开启对比');
+      store.update({ compare: !store.compare });
     };
-    this._els.zoomFilter.addEventListener('click', this._onZoomFilterTap);
-    this._els.zoomFilter.addEventListener('touchend', this._onZoomFilterTap, { passive: false });
+    this._els.zoomCompare.addEventListener('click', this._onZoomCompareTap);
+    this._els.zoomCompare.addEventListener('touchend', this._onZoomCompareTap, { passive: false });
     this._onZoomCloseControl = (e) => {
       if (e && e.cancelable) e.preventDefault();
       e.stopPropagation();
@@ -220,8 +220,8 @@ export class LutPreview extends HTMLElement {
           this._onZoomCloseControl(e);
           return;
         }
-        if (e.target.closest('[data-role="zoomFilter"]')) {
-          this._onZoomFilterTap(e);
+        if (e.target.closest('[data-role="zoomCompare"]')) {
+          this._onZoomCompareTap(e);
           return;
         }
         if (e.target === this._els.canvas || e.target === this._els.stage) this._toggleZoomMagnify();
@@ -267,7 +267,7 @@ export class LutPreview extends HTMLElement {
     this._zoomOpen = true;
     this._zoomMagnified = false;
     this._suppressStageClickUntil = 0;
-    this._zoomFilterAt = 0;
+    this._zoomCompareAt = 0;
     this._zoomControlAt = 0;
     this._els.stage.classList.add('is-zoom-open');
     this._els.stage.classList.remove('is-magnified');
@@ -445,13 +445,14 @@ export class LutPreview extends HTMLElement {
         this._els.stageTag.hidden = true;
       }
     }
-    if (this._els.zoomFilter) {
-      if (store.compare || !look) {
-        this._els.zoomFilter.textContent = '原图';
-      } else {
-        const packLabel = pack && pack.name ? `${pack.name} · ` : '';
-        this._els.zoomFilter.textContent = `滤镜：${packLabel}${look.name || look.code || `#${look.slot}`}`;
-      }
+    if (this._els.zoomCompare) {
+      const on = !!store.compare;
+      this._els.zoomCompare.textContent = on ? '对比中' : '对比';
+      this._els.zoomCompare.setAttribute('aria-pressed', on ? 'true' : 'false');
+      this._els.zoomCompare.classList.toggle('is-on', on);
+      const label = on ? '关闭对比，显示滤镜效果' : '对比原图';
+      this._els.zoomCompare.setAttribute('aria-label', label);
+      this._els.zoomCompare.setAttribute('title', label);
     }
   }
 

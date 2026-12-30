@@ -121,7 +121,7 @@
 .lut-zoom-close,
 .lut-zoom-close-btn,
 .lut-zoom-tip,
-.lut-zoom-filter {
+.lut-zoom-compare {
   display: none;
 }
 body.lut-zoom-lock {
@@ -197,38 +197,36 @@ body.lut-zoom-lock {
   background: var(--lut-accent);
   border-color: var(--lut-accent);
 }
-.lut-stage.is-zoom-open .lut-zoom-filter {
-  display: block;
+.lut-stage.is-zoom-open .lut-zoom-compare {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   position: fixed;
   top: calc(18px + env(safe-area-inset-top));
   left: 14px;
   z-index: 1010;
-  max-width: calc(100vw - 72px);
-  padding: 4px 10px;
+  min-width: 62px;
+  height: 34px;
+  padding: 0 14px;
   border-radius: 999px;
   background: rgba(15, 18, 22, 0.86);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   color: #fff;
   font-family: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.4;
-  text-align: left;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   pointer-events: auto;
   cursor: pointer;
+  touch-action: manipulation;
   backdrop-filter: blur(8px);
 }
-.lut-stage.is-zoom-open .lut-zoom-filter::after {
-  content: ' ✕';
-  opacity: 0.72;
-  font-weight: 500;
-}
-.lut-stage.is-zoom-open .lut-zoom-filter:active {
+.lut-stage.is-zoom-open .lut-zoom-compare:active,
+.lut-stage.is-zoom-open .lut-zoom-compare.is-on {
   background: var(--lut-accent);
   border-color: var(--lut-accent);
+  color: #fff;
 }
 .lut-stage.is-zoom-open .lut-zoom-close-btn {
   display: inline-flex;

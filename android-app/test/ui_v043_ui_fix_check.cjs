@@ -86,7 +86,7 @@ const server = http.createServer((req, res) => {
 
   await page.screenshot({ path: path.join(TEST_DIR, 'ui_v043_mobile_local_manage.png'), fullPage: false });
 
-  // 2) 放大预览：点击左上角包名标签关闭
+  // 2) 放大预览：左上角改为「对比」按钮，点击切换原图且不关闭预览
   await page.click('[data-page="lut"] [data-back]');
   await page.click('[data-page="lut"] [data-open="preview"]');
   await page.waitForFunction(() => {
@@ -98,26 +98,57 @@ const server = http.createServer((req, res) => {
   await page.waitForFunction(() => document.querySelector('lut-preview')._zoomOpen === true, { timeout: 5000 });
   const zoom = await page.evaluate(() => {
     const p = document.querySelector('lut-preview');
-    const f = p.querySelector('[data-role="zoomFilter"]');
+    const f = p.querySelector('[data-role="zoomCompare"]');
     const r = f.getBoundingClientRect();
-    const sel = p.querySelector('[data-role="pack"]');
-    const packName = sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent.trim() : '';
     return {
       tag: f.tagName,
       text: f.textContent.trim(),
+      pressed: f.getAttribute('aria-pressed'),
       title: f.getAttribute('title'),
       pointerEvents: getComputedStyle(f).pointerEvents,
-      w: Math.round(r.width),
-      h: Math.round(r.height),
-      packName,
+      left: Math.round(r.left),
+      top: Math.round(r.top),
+      hasOldFilter: !!p.querySelector('[data-role="zoomFilter"]'),
     };
   });
-  check('放大预览左上角显示可点击的包名标签',
-    zoom.tag === 'BUTTON' && zoom.text.includes(zoom.packName) && zoom.title === '点击包名关闭预览' && zoom.pointerEvents === 'auto' && zoom.w > 40 && zoom.h > 10,
+  check('放大预览左上角显示「对比」按钮且无旧滤镜关闭标签',
+    zoom.tag === 'BUTTON' && zoom.text === '对比' && zoom.pressed === 'false' && zoom.title === '对比原图'
+      && zoom.pointerEvents === 'auto' && zoom.left <= 20 && zoom.top <= 40 && !zoom.hasOldFilter,
     JSON.stringify(zoom));
-  await page.tap('lut-preview [data-role="zoomFilter"]');
+  await page.tap('lut-preview [data-role="zoomCompare"]');
+  await page.waitForTimeout(120);
+  const zoomOn = await page.evaluate(async () => {
+    const p = document.querySelector('lut-preview');
+    const { store } = await import('/js/core/store.js');
+    return {
+      compare: !!store.compare,
+      open: p._zoomOpen,
+      text: p.querySelector('[data-role="zoomCompare"]').textContent.trim(),
+      pressed: p.querySelector('[data-role="zoomCompare"]').getAttribute('aria-pressed'),
+      tag: p.querySelector('[data-role="stageTag"]').textContent.trim(),
+    };
+  });
+  check('点击左上角「对比」切换原图，不关闭放大预览',
+    zoomOn.compare && zoomOn.open && zoomOn.text === '对比中' && zoomOn.pressed === 'true' && zoomOn.tag === '原图',
+    JSON.stringify(zoomOn));
+  await page.waitForTimeout(380);
+  await page.tap('lut-preview [data-role="zoomCompare"]');
+  await page.waitForTimeout(120);
+  const zoomOff = await page.evaluate(async () => {
+    const p = document.querySelector('lut-preview');
+    const { store } = await import('/js/core/store.js');
+    return {
+      compare: !!store.compare,
+      open: p._zoomOpen,
+      text: p.querySelector('[data-role="zoomCompare"]').textContent.trim(),
+      pressed: p.querySelector('[data-role="zoomCompare"]').getAttribute('aria-pressed'),
+    };
+  });
+  check('再次点击「对比」关闭原图对比并保留放大预览',
+    !zoomOff.compare && zoomOff.open && zoomOff.text === '对比' && zoomOff.pressed === 'false',
+    JSON.stringify(zoomOff));
+  await page.tap('lut-preview [data-role="zoomClose"]');
   await page.waitForFunction(() => document.querySelector('lut-preview')._zoomOpen === false, { timeout: 5000 });
-  check('点击放大预览包名标签会关闭预览', true, '');
 
   // 3) 2× 放大后用底部「关闭预览」按钮
   await page.waitForTimeout(420);

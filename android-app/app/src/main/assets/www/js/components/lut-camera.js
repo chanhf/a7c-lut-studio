@@ -79,11 +79,14 @@ export class LutCamera extends HTMLElement {
         </div>
 
         <div class="lut-notice" data-role="notice" hidden></div>
-        <div class="lut-inline-confirm" data-role="confirm" hidden>
-          <span data-role="confirmText"></span>
-          <div class="actions">
-            <button type="button" class="lut-btn danger small" data-role="confirmYes">确认</button>
-            <button type="button" class="lut-btn small" data-role="confirmNo">取消</button>
+        <div class="lut-confirm-modal" data-role="confirm" hidden>
+          <div class="lut-confirm-dialog" role="alertdialog" aria-modal="true" aria-label="确认操作">
+            <h3 class="lut-confirm-title" data-role="confirmTitle">确认操作</h3>
+            <p class="lut-confirm-text" data-role="confirmText"></p>
+            <div class="actions">
+              <button type="button" class="lut-btn small" data-role="confirmNo">取消</button>
+              <button type="button" class="lut-btn danger small" data-role="confirmYes">确认</button>
+            </div>
           </div>
         </div>
         <div data-role="body"></div>
@@ -100,6 +103,7 @@ export class LutCamera extends HTMLElement {
       disconnect: this.querySelector('[data-role="disconnect"]'),
       notice: this.querySelector('[data-role="notice"]'),
       confirm: this.querySelector('[data-role="confirm"]'),
+      confirmTitle: this.querySelector('[data-role="confirmTitle"]'),
       confirmText: this.querySelector('[data-role="confirmText"]'),
       confirmYes: this.querySelector('[data-role="confirmYes"]'),
       confirmNo: this.querySelector('[data-role="confirmNo"]'),
@@ -133,11 +137,18 @@ export class LutCamera extends HTMLElement {
       this.dispatchEvent(new CustomEvent('a7clut:navigate', { bubbles: true, detail: { settings: true } }));
     });
     this._els.confirmYes.addEventListener('click', () => this._confirmYes());
-    this._els.confirmNo.addEventListener('click', () => {
-      this._confirm = null;
-      this._paintConfirm();
-      this._notice('', '');
+    this._els.confirmNo.addEventListener('click', () => this._cancelConfirm());
+    this._els.confirm.addEventListener('click', (ev) => {
+      if (ev.target === this._els.confirm) this._cancelConfirm();
     });
+    this._onConfirmKey = (ev) => {
+      if (this._confirm && ev.key === 'Escape') {
+        ev.preventDefault();
+        ev.stopPropagation();
+        this._cancelConfirm();
+      }
+    };
+    document.addEventListener('keydown', this._onConfirmKey, true);
     this._els.body.addEventListener('click', (ev) => this._onBodyClick(ev));
 
     this._unsub = store.subscribe((_s, detail) => {
@@ -173,6 +184,7 @@ export class LutCamera extends HTMLElement {
   disconnectedCallback() {
     if (this._unsub) this._unsub();
     if (this._onCameraUpdated) document.removeEventListener('a7clut:camera-updated', this._onCameraUpdated);
+    if (this._onConfirmKey) document.removeEventListener('keydown', this._onConfirmKey, true);
   }
 
   _base() {
@@ -256,18 +268,33 @@ export class LutCamera extends HTMLElement {
       this._els.confirm.hidden = true;
       return;
     }
+    const opening = this._els.confirm.hidden;
     this._els.confirm.hidden = false;
     if (c.mode === 'delete') {
       const warn = c.active ? '这是当前正在使用的包，删除后将回落到其它包。' : '';
+      this._els.confirmTitle.textContent = '删除相机 LUT 包';
       this._els.confirmText.textContent = `再次确认从相机 SD 卡删除整包「${c.name}.bin」吗？${warn}`;
       this._els.confirmYes.textContent = '确认删除';
     } else if (c.mode === 'deleteLook') {
+      this._els.confirmTitle.textContent = '删除相机曲线';
       this._els.confirmText.textContent = `再次确认从相机包「${c.packName}.bin」删除曲线「${c.lookName}」（第 ${c.slot} 条）吗？删除后会写回相机 SD 卡。`;
       this._els.confirmYes.textContent = '确认删除';
     } else {
+      this._els.confirmTitle.textContent = '覆盖上传相机包';
       this._els.confirmText.textContent = `相机上已有同名包「${c.stem}.bin」，确认覆盖上传吗？`;
       this._els.confirmYes.textContent = '覆盖上传';
     }
+    if (opening) {
+      setTimeout(() => {
+        if (this._confirm && this._els && this._els.confirmNo) this._els.confirmNo.focus();
+      }, 0);
+    }
+  }
+
+  _cancelConfirm() {
+    this._confirm = null;
+    this._paintConfirm();
+    this._notice('', '');
   }
 
   _paintTarget() {

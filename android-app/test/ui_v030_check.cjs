@@ -92,10 +92,10 @@ function read(rel) { return fs.readFileSync(path.join(ROOT, rel), 'utf8'); }
     '');
   check('原生层记录连接频段并拼接到返回消息',
     /currentWifiFrequency/.test(main) && /bandLabel/.test(main) && /" · " \+ band/.test(main), '');
-  check('版本号统一为 0.3.19 / versionCode 31',
-    /versionCode="31"/.test(manifest) && /versionName="0\.3\.19"/.test(manifest)
-    && /id="app-version">v0\.3\.19</.test(html) && /version:\s*'0\.3\.19'/.test(config)
-    && /VersionName = '0\.3\.19'/.test(build) && /VersionCode = 31/.test(build), '');
+  check('版本号统一为 0.3.20 / versionCode 32',
+    /versionCode="32"/.test(manifest) && /versionName="0\.3\.20"/.test(manifest)
+    && /id="app-version">v0\.3\.20</.test(html) && /version:\s*'0\.3\.20'/.test(config)
+    && /VersionName = '0\.3\.20'/.test(build) && /VersionCode = 32/.test(build), '');
   const dlnaJs = fs.readFileSync(path.join(ROOT, 'app/src/main/assets/www/js/core/dlna.js'), 'utf8');
   check('DLNA 走机身原厂协议：X_GetPushRoot + ContentDirectory Browse，不再调用 X_GetContentList',
     /XPushList:1#X_GetPushRoot/.test(dlnaJs) && /contentDirectoryBrowse\(/.test(dlnaJs)

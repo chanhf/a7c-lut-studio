@@ -91,23 +91,46 @@ const hash = (buf) => crypto.createHash('sha256').update(buf).digest('hex').slic
       canvasWidth: Math.round(cv.getBoundingClientRect().width),
       viewport: window.innerWidth,
       tip: p.querySelector('[data-role="zoomTip"]').textContent,
-      filter: p.querySelector('[data-role="zoomFilter"]').textContent,
+      compareBtn: (() => {
+        const b = p.querySelector('[data-role="zoomCompare"]');
+        const r = b.getBoundingClientRect();
+        return { text: b.textContent.trim(), pressed: b.getAttribute('aria-pressed'), left: Math.round(r.left), top: Math.round(r.top) };
+      })(),
       scrollLeft: st.scrollLeft,
       maxScrollLeft: st.scrollWidth - st.clientWidth,
       scrollTop: st.scrollTop,
       maxScrollTop: st.scrollHeight - st.clientHeight,
     };
   });
-  const zoomFilterLook = zoom2x.filter;
-  const zoomCompare = await page.evaluate(async () => {
+  const zoomCompare = await page.evaluate(() => {
+    const b = document.querySelector('lut-preview [data-role="zoomCompare"]');
+    const st = document.querySelector('lut-preview [data-role="stage"]');
+    return { text: b.textContent.trim(), pressed: b.getAttribute('aria-pressed'), open: st.classList.contains('is-zoom-open') };
+  });
+  await page.click('lut-preview [data-role="zoomCompare"]');
+  await page.waitForTimeout(120);
+  const zoomCompareOn = await page.evaluate(async () => {
+    const p = document.querySelector('lut-preview');
     const { store } = await import('/js/core/store.js');
-    store.update({ compare: true });
-    await new Promise((r) => setTimeout(r, 120));
-    const el = document.querySelector('lut-preview [data-role="zoomFilter"]');
-    const text = el ? el.textContent : '';
-    store.update({ compare: false });
-    await new Promise((r) => setTimeout(r, 120));
-    return { text, restored: document.querySelector('lut-preview [data-role="zoomFilter"]').textContent };
+    return {
+      compare: !!store.compare,
+      text: p.querySelector('[data-role="zoomCompare"]').textContent.trim(),
+      pressed: p.querySelector('[data-role="zoomCompare"]').getAttribute('aria-pressed'),
+      open: p._zoomOpen,
+      stageTag: p.querySelector('[data-role="stageTag"]').textContent.trim(),
+    };
+  });
+  await page.waitForTimeout(380);
+  await page.click('lut-preview [data-role="zoomCompare"]');
+  await page.waitForTimeout(120);
+  const zoomCompareOff = await page.evaluate(() => {
+    const p = document.querySelector('lut-preview');
+    return {
+      text: p.querySelector('[data-role="zoomCompare"]').textContent.trim(),
+      pressed: p.querySelector('[data-role="zoomCompare"]').getAttribute('aria-pressed'),
+      open: p._zoomOpen,
+      stageTag: p.querySelector('[data-role="stageTag"]').textContent.trim(),
+    };
   });
   await page.screenshot({ path: path.join(TEST_DIR, 'ui_preview_zoom_2x.png') });
   await page.click('lut-preview [data-role="zoomClose"]');
@@ -130,7 +153,7 @@ const hash = (buf) => crypto.createHash('sha256').update(buf).digest('hex').slic
     ['点击预览图打开全屏放大层', zoomOpen.open && !zoomOpen.magnified && zoomOpen.lock && zoomOpen.closeVisible && zoomOpen.canvasVisible && zoomOpen.hintHidden === false && zoomOpen.stage === '1280x1000', JSON.stringify(zoomOpen)],
     ['放大层内点击图片切换 2× 并支持横向滚动', zoom2x.magnified && zoom2x.scrollable && zoom2x.canvasWidth > zoom2x.viewport * 1.8 && /恢复适应屏幕/.test(zoom2x.tip), JSON.stringify(zoom2x)],
     ['2× 放大后默认居中（横纵滚动位于中点）', Math.abs(zoom2x.scrollLeft - zoom2x.maxScrollLeft / 2) <= 2 && Math.abs(zoom2x.scrollTop - zoom2x.maxScrollTop / 2) <= 2, `left=${zoom2x.scrollLeft}/${zoom2x.maxScrollLeft} top=${zoom2x.scrollTop}/${zoom2x.maxScrollTop}`],
-    ['放大层显示当前滤镜名称，切换原图对比时显示「原图」', /^滤镜：/.test(zoomFilterLook) && zoomFilterLook.length > 3 && zoomCompare.text === '原图' && zoomCompare.restored === zoomFilterLook, JSON.stringify({ zoomFilterLook, zoomCompare })],
+    ['放大层左上角为「对比」按钮，点击可切换原图且不关闭放大层', zoom2x.compareBtn.text === '对比' && zoom2x.compareBtn.pressed === 'false' && zoom2x.compareBtn.left <= 20 && zoom2x.compareBtn.top <= 40 && zoomCompare.text === '对比' && zoomCompare.pressed === 'false' && zoomCompare.open && zoomCompareOn.compare && zoomCompareOn.text === '对比中' && zoomCompareOn.pressed === 'true' && zoomCompareOn.open && zoomCompareOn.stageTag === '原图' && zoomCompareOff.text === '对比' && zoomCompareOff.pressed === 'false' && zoomCompareOff.open && zoomCompareOff.stageTag !== '原图', JSON.stringify({ btn: zoom2x.compareBtn, zoomCompare, zoomCompareOn, zoomCompareOff })],
     ['关闭按钮可退出放大并解除滚动锁', !zoomClosed.open && !zoomClosed.lock, JSON.stringify(zoomClosed)],
     ['Esc 可退出预览放大', !zoomEsc, `open=${zoomEsc}`],
     ['无脚本/控制台错误', errs.length === 0, errs.join(' | ')],

@@ -317,6 +317,54 @@ a {
   background: var(--lut-danger-bg);
 }
 
+/* ---------- 居中确认弹窗 ---------- */
+.lut-confirm-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(3, 5, 7, 0.72);
+  backdrop-filter: blur(4px);
+}
+.lut-confirm-modal[hidden] {
+  display: none;
+}
+.lut-confirm-dialog {
+  width: min(92vw, 360px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 18px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #151b21;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+}
+.lut-confirm-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #fff;
+}
+.lut-confirm-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #ffe0b3;
+  word-break: break-word;
+}
+.lut-confirm-modal .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.lut-confirm-modal .actions .lut-btn {
+  min-width: 82px;
+}
 .lut-inline-confirm {
   display: flex;
   flex-wrap: wrap;

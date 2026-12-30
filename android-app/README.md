@@ -1,10 +1,16 @@
-# android-app · 索创（A7C LUT Studio）v0.3.19
+# android-app · 索创（A7C LUT Studio）v0.3.20
 
 Android 手机端「索创」：原生 WebView 壳 + 本地 HTML5 自定义组件（可自由排版）+ 独立 JS 滤镜核心。配合 `../camera-module/导图与LUT.mod` 的 **7790**（LUT/SD 卡管理）与 **64321**（DLNA 传图）使用。
 
-- 包名：`com.chanhf.a7clut`；应用名：**索创**；作者：**Evan**；当前版本 **0.3.19** / versionCode 31
+- 包名：`com.chanhf.a7clut`；应用名：**索创**；作者：**Evan**；当前版本 **0.3.20** / versionCode 32
 - 最低 Android 7.0（minSdk 24），targetSdk 34
-- 当前本地构建：`release/A7C-LUT-Studio-v0.3.19.apk`
+- 当前本地构建：`release/A7C-LUT-Studio-v0.3.20.apk`
+
+## v0.3.20 变化
+
+- **删除确认改为屏幕居中弹窗**：本地滤镜包 / 包内单条曲线、相机整包 / 单条曲线以及覆盖上传的二次确认，统一改为屏幕居中的遮罩弹窗（固定定位全屏遮罩、标题 + 正文 + 取消/确认按钮）；支持点遮罩与 Esc 关闭，Esc 不会同时触发页面返回。
+- **滤镜预览放大页左上角改为「对比」按钮**：点击切换原图对比且不退出放大层，按钮文字在「对比 / 对比中」间切换并红底高亮；放大页仍保留当前 Look / 原图的提示标签。
+- **测试/APK**：新增 `ui_v046_modal_compare_check.cjs` 12/12；全量回归通过；`0.3.20` / versionCode 32；`release/A7C-LUT-Studio-v0.3.20.apk`，12,901,821 B，SHA-256 `16cd695c51ec884a63363c35f66b7bd938faebd3438f4eaf2eb7a5cfb228c293`。
 
 ## v0.3.19 变化
 

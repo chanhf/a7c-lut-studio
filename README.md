@@ -12,7 +12,7 @@
 
 ## 当前版本
 
-- **手机 App「索创」v0.3.19**（包名 `com.chanhf.a7clut`，versionCode 31，12,901,821 B，SHA-256 `2e09f24ce3293156251cfabb5930176c5e532bf867d91a057b443b3928b67078`）。
+- **手机 App「索创」v0.3.20**（包名 `com.chanhf.a7clut`，versionCode 32，12,901,821 B，SHA-256 `16cd695c51ec884a63363c35f66b7bd938faebd3438f4eaf2eb7a5cfb228c293`）。
 - **机身模组「导图与LUT.mod」**：53,424 B，SHA-256 `f2eadaa9df3250063f2524ea782ca76f1d959227776c37303887dc67fff60591`（新增 PHONELINK 路线 B 蓝牙唤醒；与 App v0.3.9+ 配套）。
 
 ## 功能概览
@@ -29,30 +29,31 @@
 
 ## 下载
 
-到本仓库 **Releases** 下载 **v0.3.19**：
+到本仓库 **Releases** 下载 **v0.3.20**：
 
 | 文件 | 说明 |
 | --- | --- |
-| `A7C-LUT-Studio-v0.3.19.apk` | 索创 App（包名 `com.chanhf.a7clut`，versionCode 31，v2/v3 签名，12,901,821 B） |
-| `A7C-LUT-Studio-v0.3.19-deploy.zip` | 部署合集：APK + 机身模组 + SD 卡网页 + 文档 |
+| `A7C-LUT-Studio-v0.3.20.apk` | 索创 App（包名 `com.chanhf.a7clut`，versionCode 32，v2/v3 签名，12,901,821 B） |
+| `A7C-LUT-Studio-v0.3.20-deploy.zip` | 部署合集：APK + 机身模组 + SD 卡网页 + 文档 |
 | `monitor_2k.raw` | 2K 预览源（22,118,420 B，2560×1440 16 位，`ZVCRAW01 flags=1` 无损格式；仅从源码重新构建 APK 时需要，`tools/fetch_assets.ps1` 会自动下载） |
 | 仓库 `camera-module/release/导图与LUT.mod` | 相机模组（也可在仓库直接下载） |
 
 关键校验值（SHA-256）：
 
 - `导图与LUT.mod`：`f2eadaa9df3250063f2524ea782ca76f1d959227776c37303887dc67fff60591`（53,424 字节）
-- `A7C-LUT-Studio-v0.3.19.apk`：`2e09f24ce3293156251cfabb5930176c5e532bf867d91a057b443b3928b67078`（12,901,821 字节）
+- `A7C-LUT-Studio-v0.3.20.apk`：`16cd695c51ec884a63363c35f66b7bd938faebd3438f4eaf2eb7a5cfb228c293`（12,901,821 字节）
 - `monitor_2k.raw`：`b2b90ed4159c830996735bcaabab0e970d403365089d69c5b26c040f3f41d3d5`（22,118,420 字节）
 
 ## 快速开始
 
 1. **相机端**：移除旧的 `E:\mods\文件共享.mod` → 把 `camera-module/release/导图与LUT.mod` 放到相机 `E:\mods\` → 把 `camera-module/SD卡/ZVC/` 下的 `INDEX.HTM`、`APP.JS`、`STYLE.CSS` 放到 SD 卡根目录 `ZVC` 文件夹 → 插卡开机，确认「导图与LUT」启用。
-2. **手机端**：安装 `A7C-LUT-Studio-v0.3.19.apk` → 相机菜单「网络 → 蓝牙」开启蓝牙（首次可在手机系统蓝牙配对相机，或在 App 内点「蓝牙唤醒并连接」）→ 打开「索创」→ 传图首页「连接相机」或「相机相册」。连接可用蓝牙唤醒、NFC、扫码或系统 Wi‑Fi；相机热点频段优先 5GHz。
+2. **手机端**：安装 `A7C-LUT-Studio-v0.3.20.apk` → 相机菜单「网络 → 蓝牙」开启蓝牙（首次可在手机系统蓝牙配对相机，或在 App 内点「蓝牙唤醒并连接」）→ 打开「索创」→ 传图首页「连接相机」或「相机相册」。连接可用蓝牙唤醒、NFC、扫码或系统 Wi‑Fi；相机热点频段优先 5GHz。
 3. **验证 LUT 网页**：浏览器打开 `http://192.168.122.1:7790/`（以实际相机网关为准），应自动连上并列出 `ZVC` 里的 `.bin` 包。
 4. 完整流程、验收项、回滚与常见问题见 **[AI_DEPLOY.md](AI_DEPLOY.md)**。
 
 ## 版本亮点
 
+- **v0.3.20**：滤镜包与单条曲线的删除确认（本地/相机、预览/管理）统一改为屏幕居中弹窗，支持取消、点遮罩与 Esc；滤镜预览放大页左上角改为「对比」按钮，点击切换原图对比且保持放大。新增 `ui_v046_modal_compare_check.cjs` 12/12，全套回归通过。
 - **v0.3.19**：管理模式下删除改为删除单条曲线（本地 / 内置 / 相机包均支持，最后一条禁止删除）；预览界面删除仍删除整包；管理只展开当前预览包。新增 `ui_v045_curve_delete_check.cjs` 17/17，全套回归通过。
 - **v0.3.18**：相机 LUT 包详情改为行内展开（仅滤镜名 + ↑/↓）；设置页新增版本号与「检查更新」（读取 GitHub 最新 Release，自动打开 APK 下载）。
 - **v0.3.17 / v0.3.16**：本地包可点包名栏或「关闭 ✕」收起；放大预览新增「关闭预览」按钮与包名标签关闭。
@@ -88,7 +89,7 @@ a7c-lut-studio/
 │  ├─ tools/                  # build_dlna_mod.py / test_arena_free.py
 │  ├─ offsets/maps_live35.txt # 构建会话内存映射
 │  └─ docs/DEVELOPMENT_NOTES.md
-└─ android-app/               # 手机 App「索创」v0.3.19
+└─ android-app/               # 手机 App「索创」v0.3.20
    ├─ README.md
    ├─ app/                    # Android 工程源码（Java / Manifest / assets/www）
    ├─ app/libs/zxing-core-3.5.3.jar
@@ -104,7 +105,7 @@ a7c-lut-studio/
 
 ## 当前状态与限制（请以真机为准）
 
-- **v0.3.19 / v0.3.18 / v0.3.17 / v0.3.16 / v0.3.15 / v0.3.14 / v0.3.13 / v0.3.12**：已通过本地 mock/UI 回归（`ui_v020` 57/57、`ui_v040` 13/13、`ui_v041` 4/4、`ui_v042` 7/7、`ui_v043` 12/12、`ui_v044` 12/12、`ui_v045` 17/17，以及预览渲染/单元回归全部通过）；v0.3.19 APK 已构建，本轮发布供 App 内「检查更新」验证。
+- **v0.3.20 / v0.3.19 / v0.3.18 / v0.3.17 / v0.3.16 / v0.3.15 / v0.3.14 / v0.3.13 / v0.3.12**：已通过本地 mock/UI 回归（`ui_v020` 57/57、`ui_v040` 13/13、`ui_v041` 4/4、`ui_v042` 7/7、`ui_v043` 12/12、`ui_v044` 12/12、`ui_v045` 17/17、`ui_v046` 12/12，以及预览渲染/单元回归全部通过）；v0.3.20 APK 已构建并发布，供 App 内「检查更新」验证。
 - **v0.3.0**：移除蓝牙唤醒并清理相关权限/代码；相机热点优先 5GHz（API 34+ 首选频率、API 31–33 严格 5GHz 后自动回退、Android 11 及以下交给系统）；红色「索创」图标与精简顶栏；**真机覆盖安装/图标与顶栏、5GHz/2.4GHz 回退、大图导入待确认**（本机无 Android 设备）。
 - **机身模组**：最新 `f2eadaa9…`（53,424 B，新增 `src/pl_link.c` PHONELINK 路线 B，运行期自装 `libInfraBluetoothLowEnergy.so+0x2523c` BLE 写钩子）已通过构建与静态核对；只做运行时内存补丁与 SD `ZVC` 读写，不写系统分区/flash/启动链。作为蓝牙唤醒兜底，旧 `文件共享.mod` 仍必须先移走。
 - **A7C 蓝牙唤醒**：v0.3.9 起恢复，需同时部署新版 `导图与LUT.mod` 并在相机开启蓝牙；App 订阅 `CC05/CC01/CC02` 通知触发模组 PHONELINK 打开相机传输界面与热点，再读取 `CC06/CC07` 热点凭据并自动切 Wi‑Fi（5GHz 优先）。用户已真机验证可用；若未部署新模组或相机蓝牙关闭则仍可用 NFC / 扫码 / 手动热点。

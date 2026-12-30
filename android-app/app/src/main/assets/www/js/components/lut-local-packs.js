@@ -29,11 +29,14 @@ export class LutLocalPacks extends HTMLElement {
           </div>
         </header>
         <div class="lut-notice" data-role="notice" hidden></div>
-        <div class="lut-inline-confirm" data-role="confirm" hidden>
-          <span data-role="confirmText"></span>
-          <div class="actions">
-            <button type="button" class="lut-btn danger small" data-role="confirmYes">确认</button>
-            <button type="button" class="lut-btn small" data-role="confirmNo">取消</button>
+        <div class="lut-confirm-modal" data-role="confirm" hidden>
+          <div class="lut-confirm-dialog" role="alertdialog" aria-modal="true" aria-label="确认操作">
+            <h3 class="lut-confirm-title" data-role="confirmTitle">确认操作</h3>
+            <p class="lut-confirm-text" data-role="confirmText"></p>
+            <div class="actions">
+              <button type="button" class="lut-btn small" data-role="confirmNo">取消</button>
+              <button type="button" class="lut-btn danger small" data-role="confirmYes">确认</button>
+            </div>
           </div>
         </div>
         <div class="lut-pack-list" data-role="list"></div>
@@ -45,6 +48,7 @@ export class LutLocalPacks extends HTMLElement {
       importBtn: this.querySelector('[data-role="import"]'),
       notice: this.querySelector('[data-role="notice"]'),
       confirm: this.querySelector('[data-role="confirm"]'),
+      confirmTitle: this.querySelector('[data-role="confirmTitle"]'),
       confirmText: this.querySelector('[data-role="confirmText"]'),
       confirmYes: this.querySelector('[data-role="confirmYes"]'),
       confirmNo: this.querySelector('[data-role="confirmNo"]'),
@@ -63,6 +67,17 @@ export class LutLocalPacks extends HTMLElement {
     this._els.importBtn.addEventListener('click', () => this._import());
     this._els.confirmYes.addEventListener('click', () => this._confirmYes());
     this._els.confirmNo.addEventListener('click', () => this._cancelConfirm());
+    this._els.confirm.addEventListener('click', (ev) => {
+      if (ev.target === this._els.confirm) this._cancelConfirm();
+    });
+    this._onConfirmKey = (ev) => {
+      if (this._confirm && ev.key === 'Escape') {
+        ev.preventDefault();
+        ev.stopPropagation();
+        this._cancelConfirm();
+      }
+    };
+    document.addEventListener('keydown', this._onConfirmKey, true);
     this._els.list.addEventListener('click', (ev) => this._onListClick(ev));
 
     this._unsub = store.subscribe((_s, detail) => {
@@ -80,6 +95,7 @@ export class LutLocalPacks extends HTMLElement {
 
   disconnectedCallback() {
     if (this._unsub) this._unsub();
+    if (this._onConfirmKey) document.removeEventListener('keydown', this._onConfirmKey, true);
   }
 
   _paintManageBtn() {
@@ -117,16 +133,25 @@ export class LutLocalPacks extends HTMLElement {
       this._els.confirm.hidden = true;
       return;
     }
+    const opening = this._els.confirm.hidden;
     this._els.confirm.hidden = false;
     if (c.mode === 'delete') {
+      this._els.confirmTitle.textContent = '删除本地滤镜包';
       this._els.confirmText.textContent = `再次确认删除本地包「${c.name}」？删除后需重新导入。`;
       this._els.confirmYes.textContent = '确认删除';
     } else if (c.mode === 'deleteLook') {
+      this._els.confirmTitle.textContent = '删除曲线';
       this._els.confirmText.textContent = `再次确认删除「${c.packName}」里的曲线「${c.lookName}」（第 ${c.slot} 条）？删除后本机保存。`;
       this._els.confirmYes.textContent = '确认删除';
     } else {
+      this._els.confirmTitle.textContent = '覆盖本地滤镜包';
       this._els.confirmText.textContent = `本机已有同名包「${c.name}」，要用新文件覆盖吗？`;
       this._els.confirmYes.textContent = '覆盖';
+    }
+    if (opening) {
+      setTimeout(() => {
+        if (this._confirm && this._els && this._els.confirmNo) this._els.confirmNo.focus();
+      }, 0);
     }
   }
 
