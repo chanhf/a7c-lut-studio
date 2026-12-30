@@ -105,7 +105,10 @@ const hash = (buf) => crypto.createHash('sha256').update(buf).digest('hex').slic
   const zoomCompare = await page.evaluate(() => {
     const b = document.querySelector('lut-preview [data-role="zoomCompare"]');
     const st = document.querySelector('lut-preview [data-role="stage"]');
-    return { text: b.textContent.trim(), pressed: b.getAttribute('aria-pressed'), open: st.classList.contains('is-zoom-open') };
+    return {
+      text: b.textContent.trim(), pressed: b.getAttribute('aria-pressed'), open: st.classList.contains('is-zoom-open'),
+      tag: document.querySelector('lut-preview [data-role="stageTag"]').textContent.trim(),
+    };
   });
   await page.click('lut-preview [data-role="zoomCompare"]');
   await page.waitForTimeout(120);
@@ -153,7 +156,7 @@ const hash = (buf) => crypto.createHash('sha256').update(buf).digest('hex').slic
     ['点击预览图打开全屏放大层', zoomOpen.open && !zoomOpen.magnified && zoomOpen.lock && zoomOpen.closeVisible && zoomOpen.canvasVisible && zoomOpen.hintHidden === false && zoomOpen.stage === '1280x1000', JSON.stringify(zoomOpen)],
     ['放大层内点击图片切换 2× 并支持横向滚动', zoom2x.magnified && zoom2x.scrollable && zoom2x.canvasWidth > zoom2x.viewport * 1.8 && /恢复适应屏幕/.test(zoom2x.tip), JSON.stringify(zoom2x)],
     ['2× 放大后默认居中（横纵滚动位于中点）', Math.abs(zoom2x.scrollLeft - zoom2x.maxScrollLeft / 2) <= 2 && Math.abs(zoom2x.scrollTop - zoom2x.maxScrollTop / 2) <= 2, `left=${zoom2x.scrollLeft}/${zoom2x.maxScrollLeft} top=${zoom2x.scrollTop}/${zoom2x.maxScrollTop}`],
-    ['放大层左上角为「对比」按钮，点击可切换原图且不关闭放大层', zoom2x.compareBtn.text === '对比' && zoom2x.compareBtn.pressed === 'false' && zoom2x.compareBtn.left <= 20 && zoom2x.compareBtn.top <= 40 && zoomCompare.text === '对比' && zoomCompare.pressed === 'false' && zoomCompare.open && zoomCompareOn.compare && zoomCompareOn.text === '对比中' && zoomCompareOn.pressed === 'true' && zoomCompareOn.open && zoomCompareOn.stageTag === '原图' && zoomCompareOff.text === '对比' && zoomCompareOff.pressed === 'false' && zoomCompareOff.open && zoomCompareOff.stageTag !== '原图', JSON.stringify({ btn: zoom2x.compareBtn, zoomCompare, zoomCompareOn, zoomCompareOff })],
+    ['放大层左上角显示曲线名/原图（同外层标签），点击可切换对比且不关闭放大层', zoom2x.compareBtn.text === zoomCompare.tag && zoom2x.compareBtn.text !== '对比' && zoom2x.compareBtn.pressed === 'false' && zoom2x.compareBtn.left <= 20 && zoom2x.compareBtn.top <= 40 && zoomCompare.text === zoomCompare.tag && zoomCompare.pressed === 'false' && zoomCompare.open && zoomCompareOn.compare && zoomCompareOn.text === '原图' && zoomCompareOn.pressed === 'true' && zoomCompareOn.open && zoomCompareOn.stageTag === '原图' && zoomCompareOff.text === zoomCompareOff.stageTag && zoomCompareOff.text !== '原图' && zoomCompareOff.pressed === 'false' && zoomCompareOff.open, JSON.stringify({ btn: zoom2x.compareBtn, zoomCompare, zoomCompareOn, zoomCompareOff })],
     ['关闭按钮可退出放大并解除滚动锁', !zoomClosed.open && !zoomClosed.lock, JSON.stringify(zoomClosed)],
     ['Esc 可退出预览放大', !zoomEsc, `open=${zoomEsc}`],
     ['无脚本/控制台错误', errs.length === 0, errs.join(' | ')],

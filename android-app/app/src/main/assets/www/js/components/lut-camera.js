@@ -4,6 +4,7 @@ import { store } from '../core/store.js';
 import { httpRequest } from '../core/bridge.js';
 import { logInfo, logWarn, logError, logDebug } from '../core/logger.js';
 import { getPackBytes, getPackStem } from '../core/packs.js';
+import { uploadPackToCamera } from '../core/camera_api.js';
 import { swapZvlookEntries, removeZvlookEntry } from '../core/zvlook.js';
 import { esc, fmtSize, toast, errText } from './ui.js';
 
@@ -228,7 +229,7 @@ export class LutCamera extends HTMLElement {
       resp.error ||
       (resp.status ? `HTTP ${resp.status}` : '请求失败')
     );
-    err.code = (data && data.code) || (resp.status === 401 ? 'bad_token' : (resp.status === 409 ? 'exists' : ''));
+    err.code = (data && (data.code || data.error)) || (resp.status === 401 ? 'bad_token' : (resp.status === 409 ? 'exists' : ''));
     err.status = resp.status || 0;
     logWarn('camera', 'api 失败', `${method} ${path} · status=${err.status} · code=${err.code || '-'} · ${err.message}`);
     throw err;
@@ -241,6 +242,7 @@ export class LutCamera extends HTMLElement {
     }
     if (e.code === 'sd_not_mounted') return 'SD 卡未挂载：请检查相机里的 SD 卡';
     if (e.code === 'exists') return '相机上已有同名包，需要确认覆盖';
+    if (e.code === 'bad_name') return e.message || '相机不接受该包名';
     if (e.code === 'raw_unsupported') return e.message || '相机模块不支持读取原始包，请更新 导图与LUT.mod';
     if (e.code === 'sd_io') return `相机读写 SD 卡失败：${e.message || e}`;
     if (e.status === 0 || /网络请求失败|Failed to fetch|NetworkError/i.test(e.message || '')) {
@@ -850,25 +852,27 @@ export class LutCamera extends HTMLElement {
     this._notice('', '');
     this._paintBody();
     try {
-      const url = `/api/v1/packs/${encodeURIComponent(stem)}${overwrite ? '?overwrite=1' : ''}`;
-      const d = await this._api('PUT', url, {
-        body: bytes,
-        headers: { 'Content-Type': 'application/octet-stream' },
-      });
+      const d = await uploadPackToCamera(pack, bytes, { stem, overwrite });
       const p = d.pack || {};
-      this._notice('ok', `${d.overwritten || overwrite ? '已覆盖' : '上传成功'} ${p.name || stem}.bin（v${p.version || '?'}，${p.count != null ? p.count : '?'} Looks）`);
-      logInfo('camera', '上传成功', { name: p.name || stem, overwritten: !!(d.overwritten || overwrite), count: p.count });
-      if (p.name) this._detail = p.looks ? p : null;
+      const usedName = d.__uploadedName || p.name || stem;
+      const baseMsg = `${d.overwritten || overwrite ? '已覆盖' : '上传成功'} ${usedName}.bin（v${p.version || '?'}，${p.count != null ? p.count : '?'} Looks）`;
+      const msg = d.__aliased
+        ? `${baseMsg}；旧版相机模块不支持中文包名，已自动改用兼容包名，更新 导图与LUT.mod 后可保留中文名`
+        : baseMsg;
+      this._notice('ok', msg);
+      logInfo('camera', '上传成功', { name: usedName, aliased: !!d.__aliased, overwritten: !!(d.overwritten || overwrite), count: p.count });
+      if (p.name || usedName) this._detail = p.looks ? { ...p, name: usedName } : null;
       this._paintBody();
       await this._loadPacks();
       await this._enqueueOrderSync();
       toast('已上传到相机', 'ok');
     } catch (e) {
       if (e && e.code === 'exists') {
-        this._confirm = { mode: 'overwrite', pack, bytes, stem };
+        const usedName = e.uploadName || stem;
+        this._confirm = { mode: 'overwrite', pack, bytes, stem: usedName, originalStem: stem, aliased: !!e.aliased };
         this._paintConfirm();
-        this._notice('warn', `相机上已有同名包「${stem}.bin」，请确认是否覆盖。`);
-        logWarn('camera', '上传遇到同名包，等待覆盖确认', stem);
+        this._notice('warn', `相机上已有同名包「${usedName}.bin」${e.aliased ? '（旧版模块兼容包名）' : ''}，请确认是否覆盖。`);
+        logWarn('camera', '上传遇到同名包，等待覆盖确认', usedName);
       } else {
         this._notice('bad', `上传失败：${this._cameraErrText(e)}`);
         logError('camera', '上传失败', { stem, error: this._cameraErrText(e) });

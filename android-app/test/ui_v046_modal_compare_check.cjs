@@ -206,10 +206,11 @@ async function modalMetrics(page, selector) {
       text: b.textContent.trim(), pressed: b.getAttribute('aria-pressed'),
       left: Math.round(r.left), top: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height),
       open: p._zoomOpen, oldLabel: !!p.querySelector('[data-role="zoomFilter"]'),
+      stageTag: p.querySelector('[data-role="stageTag"]').textContent.trim(),
     };
   });
-  check('放大预览左上角是「对比」按钮（非旧滤镜标签）',
-    z0.text === '对比' && z0.pressed === 'false' && z0.left <= 20 && z0.top <= 60 && z0.w >= 50 && z0.h >= 28 && z0.open && !z0.oldLabel,
+  check('放大预览左上角显示曲线名（同外层标签，非旧滤镜标签）',
+    z0.text === z0.stageTag && z0.text !== '对比' && z0.pressed === 'false' && z0.left <= 20 && z0.top <= 60 && z0.w >= 44 && z0.h >= 28 && z0.open && !z0.oldLabel,
     JSON.stringify(z0));
   await page.tap('lut-preview [data-role="zoomCompare"]');
   await page.waitForTimeout(120);
@@ -224,8 +225,8 @@ async function modalMetrics(page, selector) {
       tag: p.querySelector('[data-role="stageTag"]').textContent.trim(),
     };
   });
-  check('点击放大页「对比」开启原图对比且不关闭放大',
-    z1.compare && z1.open && z1.text === '对比中' && z1.pressed === 'true' && z1.active && z1.tag === '原图',
+  check('点击放大页左上角开启原图对比（显示「原图」）且不关闭放大',
+    z1.compare && z1.open && z1.text === '原图' && z1.pressed === 'true' && z1.active && z1.tag === '原图',
     JSON.stringify(z1));
   await page.screenshot({ path: path.join(TEST_DIR, 'ui_v046_zoom_compare.png'), fullPage: false });
   await page.waitForTimeout(380);
@@ -238,10 +239,11 @@ async function modalMetrics(page, selector) {
       compare: !!store.compare, open: p._zoomOpen,
       text: p.querySelector('[data-role="zoomCompare"]').textContent.trim(),
       pressed: p.querySelector('[data-role="zoomCompare"]').getAttribute('aria-pressed'),
+      stageTag: p.querySelector('[data-role="stageTag"]').textContent.trim(),
     };
   });
-  check('再次点击「对比」关闭对比，文字/状态恢复且仍在放大层',
-    !z2.compare && z2.open && z2.text === '对比' && z2.pressed === 'false', JSON.stringify(z2));
+  check('再次点击关闭对比，恢复曲线名且仍在放大层',
+    !z2.compare && z2.open && z2.text === z2.stageTag && z2.text !== '原图' && z2.pressed === 'false', JSON.stringify(z2));
   await page.tap('lut-preview [data-role="zoomClose"]');
   await page.waitForFunction(() => document.querySelector('lut-preview')._zoomOpen === false, { timeout: 5000 });
 

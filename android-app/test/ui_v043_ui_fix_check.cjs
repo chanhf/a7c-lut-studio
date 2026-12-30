@@ -108,11 +108,12 @@ const server = http.createServer((req, res) => {
       pointerEvents: getComputedStyle(f).pointerEvents,
       left: Math.round(r.left),
       top: Math.round(r.top),
+      stageTag: p.querySelector('[data-role="stageTag"]').textContent.trim(),
       hasOldFilter: !!p.querySelector('[data-role="zoomFilter"]'),
     };
   });
-  check('放大预览左上角显示「对比」按钮且无旧滤镜关闭标签',
-    zoom.tag === 'BUTTON' && zoom.text === '对比' && zoom.pressed === 'false' && zoom.title === '对比原图'
+  check('放大预览左上角显示曲线名（同外层标签）且无旧滤镜关闭标签',
+    zoom.tag === 'BUTTON' && zoom.text === zoom.stageTag && zoom.text !== '对比' && zoom.pressed === 'false' && zoom.title === '对比原图'
       && zoom.pointerEvents === 'auto' && zoom.left <= 20 && zoom.top <= 40 && !zoom.hasOldFilter,
     JSON.stringify(zoom));
   await page.tap('lut-preview [data-role="zoomCompare"]');
@@ -128,8 +129,8 @@ const server = http.createServer((req, res) => {
       tag: p.querySelector('[data-role="stageTag"]').textContent.trim(),
     };
   });
-  check('点击左上角「对比」切换原图，不关闭放大预览',
-    zoomOn.compare && zoomOn.open && zoomOn.text === '对比中' && zoomOn.pressed === 'true' && zoomOn.tag === '原图',
+  check('点击左上角「曲线名/原图」切换对比，不关闭放大预览',
+    zoomOn.compare && zoomOn.open && zoomOn.text === '原图' && zoomOn.pressed === 'true' && zoomOn.tag === '原图',
     JSON.stringify(zoomOn));
   await page.waitForTimeout(380);
   await page.tap('lut-preview [data-role="zoomCompare"]');
@@ -142,10 +143,11 @@ const server = http.createServer((req, res) => {
       open: p._zoomOpen,
       text: p.querySelector('[data-role="zoomCompare"]').textContent.trim(),
       pressed: p.querySelector('[data-role="zoomCompare"]').getAttribute('aria-pressed'),
+      stageTag: p.querySelector('[data-role="stageTag"]').textContent.trim(),
     };
   });
-  check('再次点击「对比」关闭原图对比并保留放大预览',
-    !zoomOff.compare && zoomOff.open && zoomOff.text === '对比' && zoomOff.pressed === 'false',
+  check('再次点击关闭原图对比并恢复曲线名，仍保留放大预览',
+    !zoomOff.compare && zoomOff.open && zoomOff.text === zoomOff.stageTag && zoomOff.text !== '原图' && zoomOff.pressed === 'false',
     JSON.stringify(zoomOff));
   await page.tap('lut-preview [data-role="zoomClose"]');
   await page.waitForFunction(() => document.querySelector('lut-preview')._zoomOpen === false, { timeout: 5000 });

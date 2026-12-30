@@ -74,7 +74,7 @@ export class LutPreview extends HTMLElement {
           <span class="lut-stage-tag" data-role="stageTag" hidden></span>
           <span class="lut-zoom-hint" data-role="zoomHint" hidden>点击图片放大</span>
           <button type="button" class="lut-zoom-close" data-role="zoomClose" aria-label="退出放大">✕</button>
-          <button type="button" class="lut-zoom-compare" data-role="zoomCompare" aria-pressed="false" aria-label="对比原图" title="对比原图">对比</button>
+          <button type="button" class="lut-zoom-compare" data-role="zoomCompare" aria-pressed="false" aria-label="对比原图" title="对比原图">原图</button>
           <button type="button" class="lut-zoom-close-btn" data-role="zoomCloseBtn" aria-label="关闭预览">关闭预览</button>
           <span class="lut-zoom-tip" data-role="zoomTip">点击图片切换 2× 放大</span>
           <div class="lut-stage-msg" data-role="msg">加载预览图…</div>
@@ -434,20 +434,21 @@ export class LutPreview extends HTMLElement {
     if (this._lastMs && !store.compare) text += ` · ${this._lastMs} ms`;
     this._els.meta.textContent = text;
     if (this._els.source) this._els.source.textContent = this._sourceLabel || '';
+    let tagText = '';
+    if (store.compare) {
+      tagText = '原图';
+    } else if (look) {
+      tagText = look.code || look.name || `#${look.slot}`;
+    } else {
+      tagText = '原图';
+    }
     if (this._els.stageTag) {
-      if (store.compare) {
-        this._els.stageTag.textContent = '原图';
-        this._els.stageTag.hidden = false;
-      } else if (look) {
-        this._els.stageTag.textContent = look.code || look.name || `#${look.slot}`;
-        this._els.stageTag.hidden = false;
-      } else {
-        this._els.stageTag.hidden = true;
-      }
+      this._els.stageTag.textContent = tagText;
+      this._els.stageTag.hidden = !store.compare && !look;
     }
     if (this._els.zoomCompare) {
       const on = !!store.compare;
-      this._els.zoomCompare.textContent = on ? '对比中' : '对比';
+      this._els.zoomCompare.textContent = tagText;
       this._els.zoomCompare.setAttribute('aria-pressed', on ? 'true' : 'false');
       this._els.zoomCompare.classList.toggle('is-on', on);
       const label = on ? '关闭对比，显示滤镜效果' : '对比原图';
@@ -668,7 +669,7 @@ export class LutPreview extends HTMLElement {
     }
     this._els.sendConfirm.hidden = false;
     this._els.sendConfirmText.textContent =
-      `相机上已有同名包「${c.stem}.bin」，要用当前选中的滤镜包覆盖上传吗？`;
+      `相机上已有同名包「${c.stem}.bin」${c.aliased ? '（旧版模块兼容包名）' : ''}，要用当前选中的滤镜包覆盖上传吗？`;
   }
 
   _paintSendButton() {
@@ -699,17 +700,22 @@ export class LutPreview extends HTMLElement {
     try {
       const d = await uploadPackToCamera(pack, bytes, { stem, overwrite });
       const p = d.pack || {};
-      const msg = `${d.overwritten || overwrite ? '已覆盖' : '已传输'} ${p.name || stem}.bin 到相机（v${p.version || '?'}，${p.count != null ? p.count : '?'} Looks）`;
+      const usedName = d.__uploadedName || p.name || stem;
+      const baseMsg = `${d.overwritten || overwrite ? '已覆盖' : '已传输'} ${usedName}.bin 到相机（v${p.version || '?'}，${p.count != null ? p.count : '?'} Looks）`;
+      const msg = d.__aliased
+        ? `${baseMsg}；旧版相机模块不支持中文包名，已自动改用兼容包名，更新 导图与LUT.mod 后可保留中文名`
+        : baseMsg;
       this._paintSendNotice('ok', msg);
       toast('已传输到相机', 'ok');
-      logInfo('preview', '传输到相机成功', msg);
-      document.dispatchEvent(new CustomEvent('a7clut:camera-updated', { detail: { name: p.name || stem, overwritten: !!(d.overwritten || overwrite) } }));
+      logInfo('preview', '传输到相机成功', { msg, usedName, aliased: !!d.__aliased });
+      document.dispatchEvent(new CustomEvent('a7clut:camera-updated', { detail: { name: usedName, overwritten: !!(d.overwritten || overwrite) } }));
     } catch (e) {
       if (e && e.code === 'exists') {
-        this._sendConfirmData = { stem, pack, bytes };
+        const usedName = e.uploadName || stem;
+        this._sendConfirmData = { stem: usedName, originalStem: stem, aliased: !!e.aliased, pack, bytes };
         this._paintSendConfirm();
-        this._paintSendNotice('warn', `相机上已有同名包「${stem}.bin」，请确认是否覆盖上传。`);
-        logWarn('preview', '传输遇到同名包，等待覆盖确认', stem);
+        this._paintSendNotice('warn', `相机上已有同名包「${usedName}.bin」，请确认是否覆盖上传。`);
+        logWarn('preview', '传输遇到同名包，等待覆盖确认', usedName);
       } else {
         const msg = cameraErrorText(e);
         this._paintSendNotice('bad', `传输失败：${msg}`);

@@ -45,12 +45,12 @@
     cameraPackPuts: [], // [{name, bodyB64, count}] 相机包覆盖上传记录
     externalUrls: [], // openExternal 打开过的系统浏览器地址
     githubRelease: {
-      tag_name: 'v0.3.20',
-      html_url: 'https://github.com/chanhf/a7c-lut-studio/releases/tag/v0.3.20',
+      tag_name: 'v0.3.21',
+      html_url: 'https://github.com/chanhf/a7c-lut-studio/releases/tag/v0.3.21',
       body: 'mock release',
       assets: [{
-        name: 'A7C-LUT-Studio-v0.3.20.apk',
-        browser_download_url: 'https://github.com/chanhf/a7c-lut-studio/releases/download/v0.3.20/A7C-LUT-Studio-v0.3.20.apk',
+        name: 'A7C-LUT-Studio-v0.3.21.apk',
+        browser_download_url: 'https://github.com/chanhf/a7c-lut-studio/releases/download/v0.3.21/A7C-LUT-Studio-v0.3.21.apk',
       }],
     }, // 设为 {__error: 403} 可模拟 GitHub 接口失败
   };
@@ -302,6 +302,9 @@
       const name = m ? decodeURIComponent(m[1]) : '';
       if (method === 'PUT') {
         window.__mockState.uploadCount += 1;
+        if (window.__mockRejectNonAsciiPacks && /[^\x20-\x7E]/.test(name)) {
+          return jsonPayload(400, { ok: false, error: 'bad_name', message: 'name must be [A-Za-z0-9._-], 1..56 chars, not leading dot' });
+        }
         const overwrite = u.searchParams.get('overwrite') === '1';
         if (!overwrite && (name === 'demo' || name === 'film' || name.startsWith('default') || name.startsWith('zvlook'))) {
           return jsonPayload(409, { ok: false, error: 'exists', message: 'SD 上已存在同名包 ' + name });

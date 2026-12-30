@@ -205,10 +205,13 @@ body.lut-zoom-lock {
   top: calc(18px + env(safe-area-inset-top));
   left: 14px;
   z-index: 1010;
-  min-width: 62px;
+  min-width: 0;
+  max-width: calc(100vw - 88px);
   height: 34px;
   padding: 0 14px;
   border-radius: 999px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   background: rgba(15, 18, 22, 0.86);
   border: 1px solid rgba(255, 255, 255, 0.18);
   color: #fff;

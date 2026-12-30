@@ -40,11 +40,11 @@ const server = http.createServer((req, res) => {
   const unit = await page.evaluate(async () => {
     const u = await import('/js/core/update.js');
     return {
-      newer: u.compareVersions('v0.3.21', '0.3.20'),
-      same: u.compareVersions('0.3.20', 'v0.3.20'),
-      older: u.compareVersions('0.3.18', '0.3.20'),
-      minorNewer: u.compareVersions('0.4.0', '0.3.20'),
-      assetPicked: u.selectApkUrl({ version: '0.3.21', assets: [{ name: 'notes.txt', browser_download_url: 'https://x/notes.txt' }, { name: 'A7C-LUT-Studio-v0.3.21.apk', browser_download_url: 'https://x/a.apk' }] }),
+      newer: u.compareVersions('v0.3.22', '0.3.21'),
+      same: u.compareVersions('0.3.21', 'v0.3.21'),
+      older: u.compareVersions('0.3.18', '0.3.21'),
+      minorNewer: u.compareVersions('0.4.0', '0.3.21'),
+      assetPicked: u.selectApkUrl({ version: '0.3.22', assets: [{ name: 'notes.txt', browser_download_url: 'https://x/notes.txt' }, { name: 'A7C-LUT-Studio-v0.3.22.apk', browser_download_url: 'https://x/a.apk' }] }),
       fallbackUrl: u.selectApkUrl({ version: '0.3.22', assets: [] }),
     };
   });
@@ -69,24 +69,24 @@ const server = http.createServer((req, res) => {
       visible: !!(about && s.querySelector('[data-role="checkUpdate"]')),
     };
   });
-  check('设置页显示当前版本号 v0.3.20 与「检查更新」按钮',
-    settingsUi.visible && settingsUi.version === '当前版本 v0.3.20' && settingsUi.button === '检查更新'
-      && settingsUi.text.includes('索创 v0.3.20') && settingsUi.text.includes('作者：Evan'),
+  check('设置页显示当前版本号 v0.3.21 与「检查更新」按钮',
+    settingsUi.visible && settingsUi.version === '当前版本 v0.3.21' && settingsUi.button === '检查更新'
+      && settingsUi.text.includes('索创 v0.3.21') && settingsUi.text.includes('作者：Evan'),
     JSON.stringify(settingsUi));
 
   // 3) GitHub 有更新版本：自动用系统浏览器打开 APK 下载地址
   await page.evaluate(() => {
     window.__mockState.externalUrls.length = 0;
     window.__mockState.githubRelease = {
-      tag_name: 'v0.3.21',
-      html_url: 'https://github.com/chanhf/a7c-lut-studio/releases/tag/v0.3.21',
-      assets: [{ name: 'A7C-LUT-Studio-v0.3.21.apk', browser_download_url: 'https://github.com/chanhf/a7c-lut-studio/releases/download/v0.3.21/A7C-LUT-Studio-v0.3.21.apk' }],
+      tag_name: 'v0.3.22',
+      html_url: 'https://github.com/chanhf/a7c-lut-studio/releases/tag/v0.3.22',
+      assets: [{ name: 'A7C-LUT-Studio-v0.3.22.apk', browser_download_url: 'https://github.com/chanhf/a7c-lut-studio/releases/download/v0.3.22/A7C-LUT-Studio-v0.3.22.apk' }],
     };
   });
   await page.click('lut-settings [data-role="checkUpdate"]');
   await page.waitForFunction(() => {
     const n = document.querySelector('lut-settings [data-role="updateNotice"]');
-    return n && !n.hidden && /发现新版本 v0\.3\.21/.test(n.textContent);
+    return n && !n.hidden && /发现新版本 v0\.3\.22/.test(n.textContent);
   }, { timeout: 6000 });
   const updNew = await page.evaluate(() => ({
     notice: document.querySelector('lut-settings [data-role="updateNotice"]').textContent,
@@ -96,30 +96,30 @@ const server = http.createServer((req, res) => {
   }));
   check('GitHub 版本更新时自动打开浏览器到 GitHub APK 资产地址',
     updNew.opened.length === 1
-      && updNew.opened[0] === 'https://github.com/chanhf/a7c-lut-studio/releases/download/v0.3.21/A7C-LUT-Studio-v0.3.21.apk'
-      && /发现新版本 v0\.3\.21/.test(updNew.notice) && updNew.btn === '检查更新'
+      && updNew.opened[0] === 'https://github.com/chanhf/a7c-lut-studio/releases/download/v0.3.22/A7C-LUT-Studio-v0.3.22.apk'
+      && /发现新版本 v0\.3\.22/.test(updNew.notice) && updNew.btn === '检查更新'
       && updNew.reqs.length >= 1,
     JSON.stringify(updNew));
 
   // 4) GitHub 版本相同：提示已是最新，不再打开浏览器
   await page.evaluate(() => {
     window.__mockState.githubRelease = {
-      tag_name: 'v0.3.20',
-      html_url: 'https://github.com/chanhf/a7c-lut-studio/releases/tag/v0.3.20',
-      assets: [{ name: 'A7C-LUT-Studio-v0.3.20.apk', browser_download_url: 'https://github.com/chanhf/a7c-lut-studio/releases/download/v0.3.20/A7C-LUT-Studio-v0.3.20.apk' }],
+      tag_name: 'v0.3.21',
+      html_url: 'https://github.com/chanhf/a7c-lut-studio/releases/tag/v0.3.21',
+      assets: [{ name: 'A7C-LUT-Studio-v0.3.21.apk', browser_download_url: 'https://github.com/chanhf/a7c-lut-studio/releases/download/v0.3.21/A7C-LUT-Studio-v0.3.21.apk' }],
     };
   });
   await page.click('lut-settings [data-role="checkUpdate"]');
   await page.waitForFunction(() => {
     const n = document.querySelector('lut-settings [data-role="updateNotice"]');
-    return n && !n.hidden && /已是最新版本 v0\.3\.20/.test(n.textContent);
+    return n && !n.hidden && /已是最新版本 v0\.3\.21/.test(n.textContent);
   }, { timeout: 6000 });
   const updSame = await page.evaluate(() => ({
     notice: document.querySelector('lut-settings [data-role="updateNotice"]').textContent,
     openedCount: window.__mockState.externalUrls.length,
   }));
   check('GitHub 版本不高于本机时提示已是最新且不打开浏览器',
-    updSame.openedCount === 1 && /已是最新版本 v0\.3\.20/.test(updSame.notice), JSON.stringify(updSame));
+    updSame.openedCount === 1 && /已是最新版本 v0\.3\.21/.test(updSame.notice), JSON.stringify(updSame));
 
   // 5) GitHub 接口失败：给出失败提示且不打开浏览器
   await page.evaluate(() => { window.__mockState.githubRelease = { __error: 403 }; });
