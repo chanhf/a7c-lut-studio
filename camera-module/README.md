@@ -8,7 +8,7 @@ Sony ILCE-7C（A7C）固件 **2.03** 的 SMOD v2 模块：把原「文件共享�
 
 | 文件 | 说明 |
 | --- | --- |
-| `release/导图与LUT.mod` | 相机模块，55,992 B，SHA-256 `bb15687e2f4814f6dab353f76415a7cc0f617dec9382fb9fb5966fe36244e932`（含 PHONELINK 路线 B 蓝牙唤醒与既有 DLNA/LUT 功能） |
+| `release/导图与LUT.mod` | 相机模块，53,424 B，SHA-256 `f2eadaa9df3250063f2524ea782ca76f1d959227776c37303887dc67fff60591`（含 PHONELINK 路线 B 蓝牙唤醒与既有 DLNA/LUT 功能） |
 | `SD卡/ZVC/INDEX.HTM` `APP.JS` `STYLE.CSS` | 7790 网页管理页静态资源（必须保持大写文件名），放到 SD 卡根目录 `ZVC` |
 | `SD卡/ZVC/` | 用户的 `ZVLOOK01` `.bin` 包直接放同一目录（最多 18 个，单包 ≤64 KiB；相机内路径如 `B:/ZVC/*.bin`，盘符由挂载位探测） |
 | `release/dlna_mod.report.md` | mt2mod 构建与重定位报告 |
@@ -33,7 +33,7 @@ Sony ILCE-7C（A7C）固件 **2.03** 的 SMOD v2 模块：把原「文件共享�
 
 - 模块只做**运行时内存补丁**（DLNA 两处补丁）与 **SD `ZVC` 目录读写**，**不写系统分区/flash/启动链**；重启即恢复原厂。
 - 已验证：zig 交叉编译、NEON/禁用指令审计、mt2mod 静态自检、主机侧单测（DTA 长/短名、挂载位过滤、arena_free 等）、`APP.JS` 语法检查。
-- 最新版 55,992 B `bb15687e…` 在既有 DLNA/LUT 与 PHONELINK 路线 B（`src/pl_link.c`：运行期自装 `libInfraBluetoothLowEnergy.so+0x2523c` BLE 写钩子）基础上，修复 `src/lut_web.c` 包名校验：支持合法 UTF-8 中文包名上传（仍拒绝 `/`、`\`、控制字符、首尾 `.`，长度 1–56 字节，与 SD 扫描规则一致）；主机侧与构建校验通过。
+- 最新版 53,424 B `f2eadaa9…` 在既有 DLNA/LUT 功能上加入 `src/pl_link.c`（PHONELINK 路线 B：运行期自装 `libInfraBluetoothLowEnergy.so+0x2523c` BLE 写钩子，无 SMOD BLE hook）；主机侧与构建校验通过。
 - 历史问题与修复记录见 `docs/DEVELOPMENT_NOTES.md`。
 
 ## 构建（开发者）

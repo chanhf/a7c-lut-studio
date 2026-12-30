@@ -5,8 +5,7 @@
  *   A:/ZVC/       读/写/删 LUT 包（与 SD 卡根目录 ZVC 文件夹同一目录）
  *                 只读固定白名单 INDEX.HTM / APP.JS / STYLE.CSS；
  *                 CONFIG.TXT 读写 6 位静态口令（首次生成落盘，手动刷新更新）
- * 唯一触达 /setting/a7c 的路径：删除活动包复用 mgr_delete 语义；/api/v1/order 将 App 的相机 LUT 管理顺序写入 /setting/a7c/order.txt（供 LookPickerNext 读取）。
- * /api/v1/packs/<name>?raw=1 返回完整 ZVLOOK 包，供 App 调整相机包内 Look 顺序后覆盖上传。
+ * 唯一触达 /setting/a7c 的路径是删除活动包时复用 mgr_delete 语义。
  * 网络能力经通用 Host 服务 A7C_UI_SVC_NET（非阻塞 socket 原语），模块不直接做 I/O。
  */
 #include <stdint.h>
@@ -37,9 +36,6 @@ typedef int32_t i32;
 #define LW_TOKEN_LEN   6u
 #define LW_AUTH_MAX_FAIL 5u
 #define LW_AUTH_COOLDOWN_MS 10000u
-#define LW_ORDER_PATH  "/setting/a7c/order.txt"
-#define LW_ORDER_TMP   "/setting/a7c/order.txt.tmp"
-#define LW_ORDER_MAX   1024u
 
 /* HTTP 方法 */
 enum { M_BAD = 0, M_GET, M_PUT, M_DELETE, M_OPTIONS };
@@ -80,12 +76,10 @@ typedef struct {
     u32 content_len;
     u32 body_got;
     u32 overwrite;
-    u32 raw;
     u32 te_flag;
     char path[96];
     char req_token[16];
     char put_name[60];
-    u32 put_order;
 
     /* 整段直发（静态资源体） */
     u32 wb_len;
@@ -629,12 +623,10 @@ static void lw_close_conn(LwCtx *c)
     c->content_len = 0u;
     c->body_got = 0u;
     c->overwrite = 0u;
-    c->raw = 0u;
     c->te_flag = 0u;
     c->path[0] = 0;
     c->req_token[0] = 0;
     c->put_name[0] = 0;
-    c->put_order = 0u;
     c->gk = GK_NONE;
     c->gen_done = 1u;
     c->wb_len = 0u;
@@ -681,16 +673,19 @@ static int lw_entry_stem(const char *file, u32 *stem_len)
     return 1;
 }
 
-/* 网页上传的包名规则（stem，不含 .bin）：1..56 字节，不以 '.' 开头/结尾，
- * 拒绝控制字符、'/'、'\\'；允许中文等 UTF-8 非 ASCII 字符（与 SD 目录扫描一致）。 */
+/* 网页上传的严格包名规则（stem，不含 .bin）：[A-Za-z0-9._-]，1..56，
+ * 不以 '.' 开头/结尾。 */
 static int lw_web_name_ok(const char *name)
 {
     u32 n = lw_len(name);
     if (n == 0u || n > 56u || name[0] == '.' || name[n - 1u] == '.')
         return 0;
     for (u32 i = 0; i < n; i++) {
-        u8 ch = (u8)name[i];
-        if (ch < 0x20u || ch == 0x7fu || ch == '/' || ch == '\\')
+        char ch = name[i];
+        int ok = (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') ||
+                 (ch >= '0' && ch <= '9') || ch == '.' || ch == '_' ||
+                 ch == '-';
+        if (!ok)
             return 0;
     }
     return 1;
@@ -1352,55 +1347,6 @@ static void lw_handle_pack_one(LwCtx *c, const char *name)
     c->last_ms = lw_now();
 }
 
-/* 原始 .bin 下载（?raw=1）：供 App 读取完整 ZVLOOK 包，调整包内曲线顺序后覆盖上传。 */
-static void lw_handle_pack_bin(LwCtx *c, const char *name)
-{
-    if (mgr_name_check(name) != 0) {
-        lw_err(c, 400u, "bad_name", "invalid pack name");
-        return;
-    }
-    if (!g_sd || !g_sd->mounted || !g_sd->mounted()) {
-        lw_err(c, 503u, "sd_not_mounted", "SD card not mounted");
-        return;
-    }
-    char stem[60], path[160];
-    u32 sz = 0u;
-    if (!lw_pack_find(name, stem, sizeof(stem), path, sizeof(path), &sz)) {
-        lw_err(c, 404u, "not_found", "pack not found on SD");
-        return;
-    }
-    if (sz == 0u || sz > BUNDLE_MAX || sz > LW_MAX_BODY) {
-        lw_err(c, 422u, "bad_pack", "pack too large or empty");
-        return;
-    }
-    if (!g_sd->read) {
-        lw_err(c, 500u, "sd_io", "SD read unavailable");
-        return;
-    }
-    u32 got = 0u;
-    i32 rc = g_sd->read(path, 0u, c->ws, BUNDLE_MAX, &got);
-    if (rc != A7C_UI_SD_OK || got != sz) {
-        lw_err(c, 500u, "sd_io", "pack read failed");
-        return;
-    }
-    const char *err = lw_explain(c->ws, got, &c->meta);
-    if (err) {
-        lw_err(c, 422u, "bad_pack", err);
-        return;
-    }
-    LwW w;
-    w_init(&w, c->out, LW_BODY_START);
-    u32 hlen = lw_build_head(&w, 200u, "application/octet-stream", got, 1);
-    c->out_len = hlen;
-    c->out_pos = 0u;
-    c->wb_len = got;
-    c->wb_sent = 0u;
-    c->gk = GK_NONE;
-    c->gen_done = 1u;
-    c->cstate = CS_SEND;
-    c->last_ms = lw_now();
-}
-
 static void lw_handle_pack_delete(LwCtx *c, const char *name)
 {
     if (mgr_name_check(name) != 0) {
@@ -1552,167 +1498,9 @@ static void lw_process_upload(LwCtx *c)
     g_dirty = 1u;
 }
 
-/* ---------------- /api/v1/order：App 的相机 LUT 管理顺序 ---------------- */
-static int lw_order_names_equal(const u8 *a, u32 n, const u8 *b)
-{
-    for (u32 i = 0; i < n; i++)
-        if (a[i] != b[i])
-            return 0;
-    return 1;
-}
-
-static void lw_process_order(LwCtx *c);
-
-static void lw_order_put_begin(LwCtx *c, u32 total, u32 hend)
-{
-    if (c->content_len > LW_ORDER_MAX) {
-        lw_err(c, 413u, "too_large", "order exceeds 1024 bytes");
-        return;
-    }
-    c->put_order = 1u;
-    c->put_name[0] = 0;
-    c->body_got = 0u;
-    u32 left = total > hend ? total - hend : 0u;
-    if (left > 0u) {
-        u32 take = left;
-        if (take > c->content_len)
-            take = c->content_len;
-        if (take > LW_ORDER_MAX)
-            take = LW_ORDER_MAX;
-        const u8 *src = c->hdr + hend;
-        for (u32 i = 0; i < take; i++)
-            c->ws[i] = src[i];
-        c->body_got = take;
-    }
-    if (c->body_got >= c->content_len) {
-        lw_process_order(c);
-        return;
-    }
-    c->cstate = CS_BODY;
-    c->last_ms = lw_now();
-}
-
-static void lw_process_order(LwCtx *c)
-{
-    if (!g_fs || !g_fs->replace || !g_fs->read) {
-        lw_err(c, 500u, "fs_unavailable", "settings filesystem unavailable");
-        return;
-    }
-    u32 len = c->content_len;
-    if (len > LW_ORDER_MAX) {
-        lw_err(c, 413u, "too_large", "order exceeds 1024 bytes");
-        return;
-    }
-    const u8 *body = c->ws;
-    u8 *norm = c->ws + LW_ORDER_MAX;
-    u32 n = 0u, count = 0u, pos = 0u;
-    while (pos < len) {
-        while (pos < len && (body[pos] == '\r' || body[pos] == '\n'))
-            pos++;
-        if (pos >= len)
-            break;
-        u32 st = pos;
-        while (pos < len && body[pos] != '\r' && body[pos] != '\n')
-            pos++;
-        u32 en = pos;
-        while (st < en && (body[st] == ' ' || body[st] == '\t'))
-            st++;
-        while (en > st && (body[en - 1u] == ' ' || body[en - 1u] == '\t'))
-            en--;
-        u32 l = en - st;
-        if (l == 0u)
-            continue;
-        if (l > 56u || count >= A7C_PACK_LIMIT) {
-            lw_err(c, 400u, "bad_name", "invalid order entry");
-            return;
-        }
-        char nm[60];
-        for (u32 i = 0; i < l; i++)
-            nm[i] = (char)body[st + i];
-        nm[l] = 0;
-        if (mgr_name_check(nm) != 0) {
-            lw_err(c, 400u, "bad_name", "invalid pack name in order");
-            return;
-        }
-        if (n + l + 1u > LW_ORDER_MAX) {
-            lw_err(c, 400u, "too_large", "order content too long");
-            return;
-        }
-        for (u32 i = 0; i < l; i++)
-            norm[n++] = (u8)nm[i];
-        norm[n++] = '\n';
-        count++;
-    }
-    if (g_fs->replace(LW_ORDER_PATH, LW_ORDER_TMP, norm, n) != 0) {
-        lw_err(c, 500u, "fs_io", "save order failed");
-        return;
-    }
-    u32 got = 0u;
-    if (g_fs->read(LW_ORDER_PATH, 0u, c->ws, LW_ORDER_MAX, &got) != 0 ||
-        got != n || !lw_order_names_equal(c->ws, n, norm)) {
-        lw_err(c, 500u, "fs_io", "verify order failed");
-        return;
-    }
-    LwW w;
-    w_init(&w, c->out + LW_BODY_START, LW_OUT_CAP - LW_BODY_START);
-    w_s(&w, "{\"ok\":true,\"count\":");
-    w_u(&w, count);
-    w_s(&w, "}");
-    lw_resp_finish(c, 200u, "application/json; charset=utf-8", w.n, 1);
-}
-
-static void lw_handle_order_get(LwCtx *c)
-{
-    u32 got = 0u;
-    if (g_fs && g_fs->read) {
-        if (g_fs->read(LW_ORDER_PATH, 0u, c->ws, LW_ORDER_MAX, &got) != 0)
-            got = 0u;
-    } else {
-        got = 0u;
-    }
-    if (got > LW_ORDER_MAX)
-        got = LW_ORDER_MAX;
-    LwW w;
-    w_init(&w, c->out + LW_BODY_START, LW_OUT_CAP - LW_BODY_START);
-    w_s(&w, "{\"ok\":true,\"names\":[");
-    u32 pos = 0u, count = 0u;
-    while (pos < got) {
-        while (pos < got && (c->ws[pos] == '\r' || c->ws[pos] == '\n'))
-            pos++;
-        if (pos >= got)
-            break;
-        u32 st = pos;
-        while (pos < got && c->ws[pos] != '\r' && c->ws[pos] != '\n')
-            pos++;
-        u32 en = pos;
-        while (st < en && (c->ws[st] == ' ' || c->ws[st] == '\t'))
-            st++;
-        while (en > st && (c->ws[en - 1u] == ' ' || c->ws[en - 1u] == '\t'))
-            en--;
-        u32 l = en - st;
-        if (l == 0u || l > 56u)
-            continue;
-        char nm[60];
-        for (u32 i = 0; i < l; i++)
-            nm[i] = (char)c->ws[st + i];
-        nm[l] = 0;
-        if (mgr_name_check(nm) != 0)
-            continue;
-        if (count)
-            w_c(&w, ',');
-        w_c(&w, '"');
-        w_esc(&w, nm);
-        w_c(&w, '"');
-        count++;
-    }
-    w_s(&w, "]}");
-    lw_resp_finish(c, 200u, "application/json; charset=utf-8", w.n, 1);
-}
-
 static void lw_handle_put_begin(LwCtx *c, const char *name, u32 total,
                                 u32 hend)
 {
-    c->put_order = 0u;
     if (!lw_web_name_ok(name)) {
         lw_err(c, 400u, "bad_name",
                "name must be [A-Za-z0-9._-], 1..56 chars, not leading dot");
@@ -1808,21 +1596,6 @@ static int lw_query_overwrite(const u8 *q, u32 qlen)
     return 0;
 }
 
-static int lw_query_raw(const u8 *q, u32 qlen)
-{
-    u32 i = 0u;
-    while (i < qlen) {
-        u32 s = i;
-        while (i < qlen && q[i] != '&')
-            i++;
-        u32 l = i - s;
-        if (l == 5u && lw_eqn(q + s, 5u, "raw=1"))
-            return 1;
-        i++;
-    }
-    return 0;
-}
-
 static int lw_has_slash(const char *s)
 {
     while (s && *s) {
@@ -1903,18 +1676,6 @@ static void lw_dispatch(LwCtx *c)
         lw_handle_packs_list(c);
         return;
     }
-    if (lw_eq(rel, "order")) {
-        if (c->method == M_GET) {
-            lw_handle_order_get(c);
-            return;
-        }
-        if (c->method == M_PUT) {
-            lw_order_put_begin(c, c->hdr_len, c->hdr_end);
-            return;
-        }
-        lw_err(c, 501u, "unsupported", "method not supported");
-        return;
-    }
     if (lw_pref(rel, "packs/")) {
         const char *name = rel + 6u;
         if (!name[0] || lw_has_slash(name)) {
@@ -1922,10 +1683,7 @@ static void lw_dispatch(LwCtx *c)
             return;
         }
         if (c->method == M_GET) {
-            if (c->raw)
-                lw_handle_pack_bin(c, name);
-            else
-                lw_handle_pack_one(c, name);
+            lw_handle_pack_one(c, name);
             return;
         }
         if (c->method == M_DELETE) {
@@ -2043,11 +1801,9 @@ static void lw_parse_route(LwCtx *c)
         return;
     }
     c->overwrite = q ? (u32)lw_query_overwrite(q, qlen) : 0u;
-    c->raw = q ? (u32)lw_query_raw(q, qlen) : 0u;
 
     /* headers */
     c->content_len = 0u;
-    c->put_order = 0u;
     c->req_token[0] = 0;
     c->te_flag = 0u;
     u32 pos = i + 1u;
@@ -2157,10 +1913,7 @@ static void lw_step_body(LwCtx *c, u32 now)
 {
     for (u32 iter = 0u; iter < 4u; iter++) {
         if (c->body_got >= c->content_len) {
-            if (c->put_order)
-                lw_process_order(c);
-            else
-                lw_process_upload(c);
+            lw_process_upload(c);
             return;
         }
         u32 want = c->content_len - c->body_got;

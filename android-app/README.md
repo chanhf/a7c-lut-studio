@@ -9,8 +9,8 @@ Android 手机端「索创」：原生 WebView 壳 + 本地 HTML5 自定义组�
 ## v0.3.21 变化
 
 - **滤镜预览放大页左上角与外层一致**：放大层左上角按钮文本复用外层标签——对比中原图显示「原图」，否则显示当前 Look 短码/曲线名（如 `ST`）；点击仍可切换原图对比，激活时红底高亮。
-- **修复中文名滤镜包无法导入相机**：机身模组支持 UTF-8 中文包名上传；App 对旧版模组自动回退 ASCII 前缀 + CRC32 兼容包名并提示更新模组，同时兼容 `data.code || data.error` 错误字段。
-- **测试/APK**：新增 `ui_v047_zoom_label_unicode_upload_check.cjs` 8/8，完成全量前端回归；`0.3.21` / versionCode 33；`release/A7C-LUT-Studio-v0.3.21.apk`，12,905,917 B，SHA-256 `deab98b8f88a03db72f84a692e48268117a3d7ee7278aafdb97f88692b1f320a`。
+- **修复中文名滤镜包无法导入相机（App 侧兼容回退）**：模组拒绝非 ASCII 包名返回 `bad_name` 时，App 自动改用 ASCII 前缀 + CRC32 兼容包名重试并提示「已自动改用兼容包名」；错误码解析兼容 `data.code || data.error`。本次不改动机身模组。
+- **测试/APK**：新增 `ui_v047_zoom_label_unicode_upload_check.cjs` 8/8（含旧版模组自动回退 ASCII 包名），完成全量前端回归；`0.3.21` / versionCode 33；`release/A7C-LUT-Studio-v0.3.21.apk`，12,905,917 B，SHA-256 `deab98b8f88a03db72f84a692e48268117a3d7ee7278aafdb97f88692b1f320a`。
 
 ## v0.3.20 变化
 
@@ -57,7 +57,7 @@ Android 手机端「索创」：原生 WebView 壳 + 本地 HTML5 自定义组�
 - **LookPickerNext 进入即崩修复**：补齐编译参数 `+no-movt`，重建 `LookPickerNext.mod`（90,560 B，SHA-256 `0de0e8eb8448ae485aebb4c28ea71bb46a24113a1a7dad6d1a1706bda6cfd0a2`），仿真 6/6。
 - **本地滤镜包内 Look 排序**：管理模式下按包展开 Look 列表，支持逐条上移/下移；交换两条 entry 后重算整包 CRC 并校验；本地包写回本地，内置包用独立覆盖键持久化。
 - **相机滤镜包内 Look 排序**：相机 LUT 详情新增「顺序」列；App 先下载相机原始 `.bin`（`GET /api/v1/packs/<name>?raw=1`），本地换位重算 CRC 后覆盖上传（`PUT ?overwrite=1`）。不做自动无线同步，由用户分别在本地/相机页修改。
-- **配套模块**：`导图与LUT.mod` 55,992 B，SHA-256 `bb15687e2f4814f6dab353f76415a7cc0f617dec9382fb9fb5966fe36244e932`（支持 UTF-8 中文包名上传与 raw 下载接口）；`LookPickerNext.mod` 90,560 B（MOVT=0）。
+- **配套模块**：`导图与LUT.mod` 56,032 B，SHA-256 `21e3212efc05df3b815a99e04379513495d11772f761ff8ba622e8adcd9e8806`（新增 raw 下载接口）；`LookPickerNext.mod` 90,560 B（MOVT=0）。
 - **测试/APK**：17 个 UI 回归全部通过（新增 `ui_v042_look_order_check.cjs` 6/6）；`0.3.14` / versionCode 26；`release/A7C-LUT-Studio-v0.3.14.apk`，12,897,651 B，SHA-256 `9cb4c60874c44c4e940aa30f048d8edd35d26465663532bf10cf1861a08dd79d`。
 
 ## v0.3.13 变化
