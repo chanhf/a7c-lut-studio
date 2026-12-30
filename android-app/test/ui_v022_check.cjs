@@ -46,7 +46,7 @@ const server = http.createServer((req, res) => {
     version: document.querySelector('#app-version')?.textContent.trim(),
     overflow: document.documentElement.scrollWidth - window.innerWidth,
   }));
-  check('App 改名「索创」（标题/品牌/版本 v0.3.11）', info.title === '索创' && info.h1 === '索创' && info.version === 'v0.3.11', JSON.stringify(info));
+  check('App 改名「索创」（标题/品牌/版本 v0.3.19）', info.title === '索创' && info.h1 === '索创' && info.version === 'v0.3.19', JSON.stringify(info));
   check('桌面端无横向溢出', info.overflow <= 0, `overflow=${info.overflow}`);
 
   // 2. 设置页致谢
@@ -62,7 +62,7 @@ const server = http.createServer((req, res) => {
   });
   check('设置页有致谢卡片（王总、郑星星儿、cmsang、a7c 交流群开发者们）', ['王总', '郑星星儿', 'cmsang', 'a7c 交流群开发者们', '夜以继日', '开发和测试'].every((k) => info.th.includes(k)), info.th);
   check('致谢恢复为最初单段文案，不再追加「上游开源致谢」', info.thCount === 1 && !/上游开源致谢|edwardvon|kalicyh|Zephyr73|nolan2628/.test(info.th), `paragraphs=${info.thCount}`);
-  check('设置页关于显示「索创」、版本号与作者 Evan', info.about.includes('索创') && info.about.includes('v0.3.11') && info.about.includes('作者：Evan'), info.about);
+  check('设置页关于显示「索创」、版本号与作者 Evan', info.about.includes('索创') && info.about.includes('v0.3.19') && info.about.includes('作者：Evan'), info.about);
   await page.screenshot({ path: path.join(TEST_DIR, 'ui_v022_settings.png'), fullPage: true });
   await page.click('[data-page="settings"] [data-back]');
   await page.waitForTimeout(150);

@@ -119,7 +119,9 @@
   pointer-events: none;
 }
 .lut-zoom-close,
-.lut-zoom-tip {
+.lut-zoom-close-btn,
+.lut-zoom-tip,
+.lut-zoom-filter {
   display: none;
 }
 body.lut-zoom-lock {
@@ -195,18 +197,84 @@ body.lut-zoom-lock {
   background: var(--lut-accent);
   border-color: var(--lut-accent);
 }
-.lut-stage.is-zoom-open .lut-zoom-tip {
+.lut-stage.is-zoom-open .lut-zoom-filter {
   display: block;
   position: fixed;
   top: calc(18px + env(safe-area-inset-top));
   left: 14px;
   z-index: 1010;
+  max-width: calc(100vw - 72px);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 18, 22, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: auto;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+.lut-stage.is-zoom-open .lut-zoom-filter::after {
+  content: ' ✕';
+  opacity: 0.72;
+  font-weight: 500;
+}
+.lut-stage.is-zoom-open .lut-zoom-filter:active {
+  background: var(--lut-accent);
+  border-color: var(--lut-accent);
+}
+.lut-stage.is-zoom-open .lut-zoom-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: fixed;
+  left: 50%;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 1020;
+  min-width: 132px;
+  height: 42px;
+  padding: 0 22px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(15, 18, 22, 0.92);
+  color: #fff;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  backdrop-filter: blur(8px);
+}
+.lut-stage.is-zoom-open .lut-zoom-close-btn:active {
+  background: var(--lut-accent);
+  border-color: var(--lut-accent);
+}
+.lut-stage.is-zoom-open .lut-zoom-tip {
+  display: block;
+  position: fixed;
+  bottom: calc(68px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1010;
+  max-width: calc(100vw - 24px);
   padding: 4px 10px;
   border-radius: 999px;
   background: rgba(15, 18, 22, 0.82);
   border: 1px solid rgba(255, 255, 255, 0.14);
   color: #ffd6dc;
   font-size: 12px;
+  white-space: nowrap;
   pointer-events: none;
   backdrop-filter: blur(8px);
 }
@@ -324,6 +392,24 @@ body.lut-zoom-lock {
   font-size: 11.5px;
   color: var(--lut-danger);
   word-break: break-word;
+}
+.lut-look-grid-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px 6px;
+  font-size: 11px;
+  color: var(--lut-muted);
+}
+.lut-look-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.lut-look-grid-head .lut-btn {
+  min-height: 26px;
+  padding: 0 10px;
 }
 .lut-look-grid {
   display: grid;
@@ -467,6 +553,25 @@ body.lut-zoom-lock {
   flex-direction: column;
   gap: 6px;
 }
+.lut-cam-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lut-cam-item.open {
+  gap: 0;
+}
+.lut-cam-item.open > .lut-cam-row {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  background: rgba(255, 255, 255, 0.032);
+}
+.lut-cam-item.open > .lut-cam-inline {
+  border-top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  background: rgba(255, 255, 255, 0.018);
+}
 .lut-cam-row {
   display: flex;
   align-items: center;
@@ -508,6 +613,38 @@ body.lut-zoom-lock {
   border: 1px solid var(--lut-border);
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.028);
+}
+.lut-cam-inline {
+  margin-top: 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+}
+.lut-cam-look-list {
+  display: flex;
+  flex-direction: column;
+}
+.lut-cam-look-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 2px;
+  border-bottom: 1px solid var(--lut-border-soft);
+}
+.lut-cam-look-row:last-child {
+  border-bottom: 0;
+}
+.lut-cam-look-name {
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lut-cam-look-row .lut-cam-ops {
+  gap: 5px;
 }
 .lut-table-wrap {
   overflow-x: auto;
@@ -554,7 +691,7 @@ body.lut-zoom-lock {
   .lut-lib-item > .lut-btn {
     width: 100%;
   }
-  .lut-cam-ops {
+  .lut-cam-row > .lut-cam-ops {
     width: 100%;
     justify-content: flex-end;
   }
@@ -1626,3 +1763,48 @@ lut-debug-log {
 .lut-link-box .lut-actions-row { margin: 0; }
 .lut-link-box .lut-status,
 .lut-link-box .lut-error-box { margin-top: 8px; }
+
+/* 本地包管理：包内 Look 顺序列表 */
+.lut-look-manage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 10px 10px;
+}
+.lut-look-manage-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lut-look-manage-row .lut-look-chip {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.lut-look-manage-row .lut-look-text {
+  flex: 1 1 auto;
+}
+.lut-look-manage-row .lut-cam-ops {
+  flex: 0 0 auto;
+  width: auto;
+  justify-content: flex-end;
+}
+.lut-arrow-btn {
+  width: 30px;
+  min-width: 30px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+@media (max-width: 520px) {
+  .lut-look-manage-row {
+    gap: 6px;
+  }
+  .lut-look-manage-row .lut-cam-ops {
+    gap: 4px;
+  }
+  .lut-look-manage-row .lut-look-chip {
+    padding: 6px 6px;
+    gap: 6px;
+  }
+}

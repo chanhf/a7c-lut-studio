@@ -104,7 +104,7 @@ export async function connectFromPayload(payload, { onStatus = null, onDlnaStart
  */
 export async function bleWakeAndConnect({ onStatus = null, onDlnaStart = null } = {}) {
   const status = (s) => { try { if (onStatus) onStatus(s); } catch (_) {} };
-  status('正在通过蓝牙唤醒相机热点（首次请在相机上确认连接）…');
+  status('正在唤醒，首次请先在相机蓝牙设置配对。');
   logInfo('camera-link', 'ble.start', '');
   const r = await bleWake();
   if (!r || !r.ok) {

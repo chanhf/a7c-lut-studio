@@ -123,13 +123,13 @@ async function openConnect(page) {
     await page.click('#btn-settings');
     await page.waitForSelector('lut-settings .lut-about');
     const about = await page.evaluate(() => document.querySelector('lut-settings .lut-about')?.textContent.replace(/\s+/g, ' ').trim());
-    check('顶栏版本号 v0.3.11 且品牌副标题已移除', info.version === 'v0.3.11' && !info.hasSub, JSON.stringify(info));
-    check('设置页关于显示「索创 v0.3.11 · 作者：Evan」', /索创 v0\.3\.11/.test(about || '') && /作者：Evan/.test(about || ''), about);
+    check('顶栏版本号 v0.3.19 且品牌副标题已移除', info.version === 'v0.3.19' && !info.hasSub, JSON.stringify(info));
+    check('设置页关于显示「索创 v0.3.19 · 作者：Evan」', /索创 v0\.3\.19/.test(about || '') && /作者：Evan/.test(about || ''), about);
     check('C 场景无 pageerror / console.error', errors.length === 0, errors.join(' | '));
     await context.close();
   }
 
-  // E. 相机 NFC 是无 NDEF 的 FeliCa 标签：冷启动进入连接页并自动走蓝牙唤醒（v0.3.11 恢复）
+  // E. 相机 NFC 是无 NDEF 的 FeliCa 标签：冷启动进入连接页并自动走蓝牙唤醒（v0.3.12 恢复）
   {
     const { context, page, errors } = await newPage(browser, () => {
       const payload = JSON.stringify({

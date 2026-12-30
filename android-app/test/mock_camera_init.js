@@ -12,6 +12,18 @@
     for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i]);
     return btoa(bin);
   }
+  function b64FromBytes(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+  function bytesFromB64(b64) {
+    if (!b64) return new Uint8Array(0);
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
   function textFromB64(b64) {
     if (!b64) return '';
     const bin = atob(b64);
@@ -27,6 +39,20 @@
     downloadBytes: { ARW: 524288, JPG: 262144 },
     files: {}, // 模拟手机「下载/A7CLUT」里的实际文件 { name: {name,size,time,path,mime} }
     pendingNfc: '', // 模拟冷启动 NFC pending JSON
+    cameraOrder: [], // 模拟 /setting/a7c/order.txt
+    cameraOrderPuts: [],
+    cameraPackBytes: {}, // name -> base64，模拟 SD 上包的原始 .bin
+    cameraPackPuts: [], // [{name, bodyB64, count}] 相机包覆盖上传记录
+    externalUrls: [], // openExternal 打开过的系统浏览器地址
+    githubRelease: {
+      tag_name: 'v0.3.19',
+      html_url: 'https://github.com/chanhf/a7c-lut-studio/releases/tag/v0.3.19',
+      body: 'mock release',
+      assets: [{
+        name: 'A7C-LUT-Studio-v0.3.19.apk',
+        browser_download_url: 'https://github.com/chanhf/a7c-lut-studio/releases/download/v0.3.19/A7C-LUT-Studio-v0.3.19.apk',
+      }],
+    }, // 设为 {__error: 403} 可模拟 GitHub 接口失败
   };
   window.__mockLog = window.__mockState.log;
 
@@ -97,8 +123,48 @@
   function jsonPayload(status, obj) {
     return { ok: status >= 200 && status < 300, status, base64: b64FromText(JSON.stringify(obj)), error: status >= 400 ? `HTTP ${status}` : '' };
   }
+  function packMetaFromBytes(name, bytes) {
+    if (!bytes || bytes.length < 24) return null;
+    const magic = String.fromCharCode(...bytes.subarray(0, 8));
+    if (magic !== 'ZVLOOK01') return null;
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const version = dv.getUint32(8, true);
+    const count = dv.getUint32(12, true);
+    const stride = dv.getUint32(16, true);
+    const looks = [];
+    for (let i = 0; i < count; i += 1) {
+      const e = 20 + i * stride;
+      let idEnd = e;
+      while (idEnd < e + 32 && bytes[idEnd] !== 0) idEnd += 1;
+      let nameEnd = e + 32;
+      while (nameEnd < e + 96 && bytes[nameEnd] !== 0) nameEnd += 1;
+      let id = '', nm = '';
+      try { id = new TextDecoder().decode(bytes.subarray(e, idEnd)); } catch (_) {}
+      try { nm = new TextDecoder().decode(bytes.subarray(e + 32, nameEnd)); } catch (_) {}
+      looks.push({
+        slot: i + 1, code: id.slice(0, 4).toUpperCase(), name: nm,
+        adjust: {
+          contrast: dv.getInt8(e + 104), highlights: dv.getInt8(e + 105), shadows: dv.getInt8(e + 106),
+          saturation: dv.getInt8(e + 107), fade: dv.getUint8(e + 108),
+        },
+        grid: (dv.getUint32(e + 100, true) & 1) !== 0,
+      });
+    }
+    const packs = packList();
+    return {
+      name, valid: true, version, count, size: bytes.length,
+      active: name === ((packs.find((p) => p.active) || {}).name || ''),
+      looks,
+    };
+  }
 
-  function handleHttp(method, url, headers, bodyText) {
+  function handleHttp(method, url, headers, bodyText, bodyB64) {
+    // GitHub 最新 Release（版本检查）
+    if (/api\.github\.com\/repos\/chanhf\/a7c-lut-studio\/releases\/latest/.test(url)) {
+      const rel = window.__mockState.githubRelease || {};
+      if (rel.__error) return { ok: false, status: rel.__error, base64: '', error: `HTTP ${rel.__error}` };
+      return jsonPayload(200, rel);
+    }
     // 缩略图
     if (/\/TN_[^/]+/.test(url)) {
       return { ok: true, status: 200, base64: TINY_JPEG_B64, error: '' };
@@ -213,6 +279,17 @@
     if (url.includes(':7790/api/v1/info')) {
       return jsonPayload(200, { ok: true, sd_mounted: true, dir: 'A:/ZVC', token_required: false, web_assets: true, version: 1 });
     }
+    if (url.includes(':7790/api/v1/order')) {
+      if (method === 'GET') {
+        return jsonPayload(200, { ok: true, names: window.__mockState.cameraOrder || [] });
+      }
+      if (method === 'PUT') {
+        const names = String(bodyText || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+        window.__mockState.cameraOrder = names;
+        window.__mockState.cameraOrderPuts.push(names);
+        return jsonPayload(200, { ok: true, count: names.length });
+      }
+    }
     if (url.includes(':7790/api/v1/packs')) {
       const u = new URL(url);
       const path = u.pathname;
@@ -229,13 +306,33 @@
         if (!overwrite && (name === 'demo' || name === 'film' || name.startsWith('default') || name.startsWith('zvlook'))) {
           return jsonPayload(409, { ok: false, error: 'exists', message: 'SD 上已存在同名包 ' + name });
         }
-        return jsonPayload(200, { ok: true, overwritten: overwrite, pack: { name, valid: true, version: 2, count: 18, size: 38832 } });
+        const bytes = bytesFromB64(bodyB64);
+        window.__mockState.cameraPackBytes[name] = bodyB64;
+        const meta = packMetaFromBytes(name, bytes);
+        const rec = {
+          name, bodyB64, overwrite,
+          count: meta ? meta.count : 18,
+          order: meta && meta.looks ? meta.looks.map((l) => l.name) : [],
+        };
+        window.__mockState.cameraPackPuts.push(rec);
+        return jsonPayload(200, {
+          ok: true, overwritten: overwrite,
+          pack: meta ? { ...meta, looks: meta.looks } : { name, valid: true, version: 2, count: 18, size: 38832 },
+        });
       }
       if (method === 'GET') {
         if (window.__mockState.deleted.has(name) || !name) return jsonPayload(404, { ok: false, error: 'not_found', message: 'no such pack' });
+        if (u.searchParams.get('raw') === '1') {
+          const b64 = window.__mockState.cameraPackBytes[name];
+          if (!b64) return jsonPayload(404, { ok: false, error: 'not_found', message: 'no raw pack in mock' });
+          return { ok: true, status: 200, base64: b64, error: '' };
+        }
+        const stored = window.__mockState.cameraPackBytes[name]
+          ? packMetaFromBytes(name, bytesFromB64(window.__mockState.cameraPackBytes[name]))
+          : null;
         return jsonPayload(200, {
           ok: true,
-          pack: {
+          pack: stored || {
             name, valid: true, version: 2, count: 18, active: name === 'demo', size: 38832,
             looks: [
               { slot: 1, code: 'ST', name: 'Standard', adjust: { contrast: 0, highlights: 0, shadows: 0, saturation: 0, fade: 0 }, grid: false },
@@ -260,7 +357,7 @@
       try { headers = JSON.parse(headersJson || '{}'); } catch (_) {}
       const bodyText = textFromB64(bodyB64 || '');
       log('http', { method, url, status: 0, headers });
-      const payload = handleHttp(method, url, headers, bodyText);
+      const payload = handleHttp(method, url, headers, bodyText, bodyB64);
       log('http-result', { method, url, status: payload.status });
       const delayMs = typeof payload.delayMs === 'number' ? payload.delayMs : (payload.status === 409 ? 30 : 12);
       const { delayMs: _delay, ...wire } = payload;
@@ -355,6 +452,11 @@
     },
     pickBin() {},
     pickImage() {},
+    openExternal(url) {
+      const u = String(url || '');
+      log('openExternal', { url: u });
+      window.__mockState.externalUrls.push(u);
+    },
     toast() {},
   };
 })();

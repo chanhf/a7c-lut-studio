@@ -1,5 +1,60 @@
 # 更新记录（CHANGELOG）
 
+## v0.3.19 更新（2026-12-30）
+
+- **管理内删除改为删除单条曲线**：本地滤镜包 / 内置包 / 相机包的管理行都新增单曲线「删除」按钮。本地与内置包移除 ZVLOOK 单条 entry 后重写 count 与整包 CRC，并写回本地存储/内置覆盖键；相机包通过 `GET ?raw=1` 拉取原始 `.bin`，本地移除曲线后 `PUT ?overwrite=1` 覆盖上传并刷新详情。
+- **预览界面继续删除整包**：非管理状态下包列表里的「删除」仍删除整个本地包或相机包；确认文案分别明确「本地包」与「整包」，与曲线删除区分。
+- **管理只作用于预览包**：本地/相机管理模式下只展开与当前预览匹配的包，其他包保持收起；相机管理仅显示该预览包的包级 `↑/↓` 与单曲线操作。
+- **最后一条曲线保护**：`count <= 1` 时禁用单曲线删除并提示「包内至少保留 1 条曲线，不能删除最后一条」，核心函数抛 `last_look`。
+- **测试/APK**：新增 `ui_v045_curve_delete_check.cjs` 17/17（ZVLOOK 删除/CRC/最后一条保护、本地预览整包删除、本地管理删曲线持久化、单条包禁用、相机 raw 下载+删除+覆盖上传、390px 移动端三按钮无溢出）；更新 `ui_v020` 57/57、`ui_v040` 13/13、`ui_v041` 4/4、`ui_v042` 7/7、`ui_v043` 12/12、`ui_v044` 12/12，全部前端回归通过；`0.3.19` / versionCode 31，`release/A7C-LUT-Studio-v0.3.19.apk`，12,901,821 B，SHA-256 `2e09f24ce3293156251cfabb5930176c5e532bf867d91a057b443b3928b67078`。
+
+## v0.3.18 更新（2026-12-30）
+
+- **相机 LUT 包详情改为原行内展开**：保留每行「详情」按钮文案不变，点击后在当前包行正下方直接展开 Look 列表（再次点击收起，展开另一个包时自动切换），不再使用页面底部独立详情区；展开内容只保留滤镜名与 `↑`/`↓` 排序箭头，去掉短码/反差/高光/阴影/饱和/淡化/网格等参数列。
+- **新增版本号与「检查更新」**：设置页原关于卡片升级为「版本与更新」，显示当前版本号 `v0.3.18`；点击「检查更新」读取 GitHub 最新 Release（`chanhf/a7c-lut-studio`），与 `LutConfig.version` 比较，若 GitHub 更新则自动调用系统浏览器打开 APK 资产下载地址（无 APK 资产时按 `releases/download/v<版本>/A7C-LUT-Studio-v<版本>.apk` 拼接，最后回退 Release 页面）；最新或接口失败均给出明确提示。
+- **原生桥增强**：`MainActivity.Bridge` 新增 `openExternal(url)`（`Intent.ACTION_VIEW` + `FLAG_ACTIVITY_NEW_TASK`，仅允许 http/https），前端 `bridge.js` 新增 `openExternal`，浏览器预览回退 `window.open`。
+- **测试/APK**：新增 `ui_v044_camera_inline_update_check.cjs` 12/12（行内展开/收起、仅名称+箭头、GitHub 新版本自动打开 APK 地址、同版本不打开、接口失败提示、390px 移动端无溢出）；更新 `ui_v020` 57/57、`ui_v042` 7/7、`ui_v040` 13/13、`ui_v041` 4/4、`ui_v022` 16/16、`ui_v024` 22/22、`ui_v030` 30/30、`ui_v043` 12/12 通过；`0.3.18` / versionCode 30，`release/A7C-LUT-Studio-v0.3.18.apk`，12,901,821 B，SHA-256 `9680cb878418ac00da0e04d43ced1a22cfbcba2939b87f47d5f5fb9d0b8bd1de`。
+
+## v0.3.17 更新（2026-12-30）
+
+- **本地滤镜包可关闭/收起预览**：点已展开的包名栏可切换收起/展开；Look 列表上方新增「关闭 ✕」按钮，点击即收起该包的 Look 预览列表；切换或选择其它包时自动展开新包。
+- **放大预览增加明确关闭按钮**：放大层底部新增「关闭预览」按钮，独立 `click`/`touchend` 监听并阻止冒泡，适应屏幕与 2× 放大状态下均可关闭；右上角 ✕ 保留并同样走独立监听。
+- **测试/APK**：`ui_v043_ui_fix_check.cjs` 12/12（关闭按钮收起、包名栏开合、移动端名字与箭头、放大预览包名/底部关闭/右上角关闭）；`ui_v040` 13/13、`ui_v042` 6/6、`ui_v024` 22/22、`ui_v030` 30/30 通过；`0.3.17` / versionCode 29，`release/A7C-LUT-Studio-v0.3.17.apk`，12,897,651 B，SHA-256 `b7767e0f0ede031c20b35eee3825fb604674c49aeba51817f0ac476527464abb`。
+
+## v0.3.16 更新（2026-12-30）
+
+- **修复放大预览点包名关闭不生效**：左上角滤镜/包名标签改为独立 `click` + `touchend` 监听（不再只依赖舞台容器事件冒泡），触摸结束时阻止默认行为并停止冒泡；关闭后加 350ms 防误触重开保护，避免同一次触摸合成点击把预览又打开。标签末尾增加 `✕` 提示。
+- **测试/APK**：`ui_v043_ui_fix_check.cjs` 6/6（改用真实 `tap` 验证适应屏幕与 2× 放大状态下关闭）；`ui_v037_preview_check.cjs`、`ui_v024` 22/22、`ui_v030` 30/30 通过；`0.3.16` / versionCode 28，`release/A7C-LUT-Studio-v0.3.16.apk`，12,897,651 B，SHA-256 `4a9c728789aa471092b66154bbe0d739b2711d62c175842a683126dcf6bf2248`。
+
+## v0.3.15 更新（2026-12-30）
+
+- **修复管理页看不到 Look 名字**：小屏样式原本把 `.lut-cam-ops` 设成 100% 宽，导致本地包管理行里的名字被挤没；改为只作用于相机包行（`.lut-cam-row > .lut-cam-ops`），并补充管理行 chip 的最小宽度与文本伸展规则。
+- **上下移按钮改为箭头**：本地包内 Look、相机包详情 Look、相机包级排序统一改为 `↑` / `↓` 紧凑按钮，保留 `aria-label` 与 `title` 为「上移 / 下移」。
+- **放大预览点击包名关闭**：放大层左上角滤镜标签改为可点击按钮（`滤镜：包名 · Look名`），点击即关闭预览；适应屏幕与 2× 放大状态下都生效，原有点击图片切换 2× 保持不变。
+- **测试/APK**：新增 `ui_v043_ui_fix_check.cjs` 6/6；更新 `ui_v042_look_order_check.cjs` 6/6、`ui_v040_check.cjs` 13/13、`ui_v041_order_check.cjs` 4/4；全部 18 个 UI 回归通过，预览渲染与基础回归通过；`0.3.15` / versionCode 27，`release/A7C-LUT-Studio-v0.3.15.apk`，12,897,651 B，SHA-256 `2498f1cab504ce45f90c95c1b664d65d6e5be055b09536726def177ed0c7561c`。
+
+## v0.3.14 更新（2026-12-30）
+
+- **修复 LookPickerNext 进入即崩**：重新定位为编译时漏掉上游 `-mno-movt`，导致 `draw.o` 出现 61 条 MOVT 绝对地址；用 `-Xclang -target-feature -Xclang +no-movt` 重建，MOVT=0，仿真 6/6 通过。
+- **包内 Look 排序（本地）**：本地滤镜包管理不再移动整包，而是展开每个包的 Look 列表逐条上移/下移；交换两条 ZVLOOK entry 并重算整包 CRC，本地包写回本地存储，内置示例包使用独立覆盖键 `a7clut.builtinPack.v1`，不污染导入列表。
+- **包内 Look 排序（相机）**：相机 LUT 详情表新增「顺序」列与每条 Look 的上移/下移；`导图与LUT.mod` 新增 `GET /api/v1/packs/<name>?raw=1` 下载原始 `.bin`，App 在本地换位重算 CRC 后通过 `PUT ?overwrite=1` 显式覆盖上传。不做本地到相机的自动无线同步，两侧分别在 App 内修改。
+- **版本/APK**：`0.3.14` / versionCode 26；`release/A7C-LUT-Studio-v0.3.14.apk`，12,897,651 B，SHA-256 `9cb4c60874c44c4e940aa30f048d8edd35d26465663532bf10cf1861a08dd79d`；`导图与LUT.mod` 56,032 B，SHA-256 `21e3212efc05df3b815a99e04379513495d11772f761ff8ba622e8adcd9e8806`；`LookPickerNext.mod` 90,560 B，SHA-256 `0de0e8eb8448ae485aebb4c28ea71bb46a24113a1a7dad6d1a1706bda6cfd0a2`。
+- **测试/版本**：新增 `ui_v042_look_order_check.cjs` 6/6（ZVLOOK 交换校验、内置包覆盖持久化、重开保留、相机详情 raw 拉取+覆盖上传、无页面错误）；更新 `ui_v040_check.cjs` 13/13；17 个 UI 回归全部通过。
+
+## v0.3.13 更新（2026-12-30）
+
+- **相机 LUT 管理顺序同步到机身**：相机 LUT「管理」中的上移 / 下移 / 删除（及上传后）会通过 `导图与LUT.mod` 新增的 `GET/PUT /api/v1/order` 写入 `/setting/a7c/order.txt`；本地顺序为空时首次连接会采用相机已有顺序；旧版模块不支持该接口时静默降级，仅保持 App 内顺序。
+- **LookPickerNext 按 App 顺序显示**：LookPickerNext 在扫描完成后读取 `/setting/a7c/order.txt`，按行重排包名槽位并同步重映射当前包 `PACK` / `I(0x88)`；未列出的新包按原扫描顺序追加，支持大小写不敏感、UTF-8 包名与可选 `.bin` 后缀，`opened` / `commit` 两条入口均会应用顺序。
+- **测试/版本**：新增 `ui_v041_order_check.cjs` 4/4（采用相机顺序、上移同步、删除同步、无错误），更新 `ui_v040_check.cjs` 13/13；16 个 UI 回归全部通过（`ui_v020` 57/57、`ui_v022` 16/16、`ui_v024` 22/22、`ui_v030` 30/30 等）；LookPickerNext 排序离线仿真 6/6 与非压缩包依赖的原有模拟测试通过；`0.3.13` / versionCode 25，`release/A7C-LUT-Studio-v0.3.13.apk`，12,893,555 B，SHA-256 `ead2dfaa68d26d9a8a6956416ad0809d984c3a9fbc2dd3beefd80188a31e7268`；机身模块 `导图与LUT.mod` 55,432 B，SHA-256 `b5816cb98dac721eb2a570bedf12e407f27a75abc9214bcddaa63ccffdd0c847`；`LookPickerNext.mod` 90,560 B，SHA-256 `f79e16a7111b01ceaa8913b37657955e8a26355203bf1753a4798bc5a6e0b2a9`。
+
+## v0.3.12 更新（2026-12-30）
+
+- **唤醒提示缩短**：蓝牙唤醒状态与 NFC 回退 Toast 统一为「正在唤醒，首次请先在相机蓝牙设置配对。」。
+- **在线滤镜库实时读取**：`packs/` 目录改为优先调用 GitHub Contents API 实时列出所有 `.bin`（不再受 jsDelivr flat 缓存仅 5 个包限制），当前实时返回 8 个包；从 README 解析作者与顺序并显式显示「作者 Evan / 作者 小红书：郑星星儿」；下载保留 jsDelivr 主地址 + raw 回退；jsDelivr flat 仅作兜底。
+- **本地 / 相机 LUT 管理**：本地滤镜包与相机 LUT 均新增「管理 / 完成」模式，支持上移 / 下移排序并持久化（本地 `a7clut.packOrder.v1`，相机显示顺序 `a7clut.cameraPackOrder.v1`，仅调整 App 显示顺序）；本地包删除与相机 SD 卡删除均使用「删除 → 再次确认 → 确认删除」二次确认。
+- **放大预览优化**：2× 放大后默认滚动到画面中心（横纵居中）；放大层左上角提示当前滤镜（`滤镜：包名 · Look 名`），开启原图对比或未选 Look 时显示「原图」；底部保留操作提示。
+- **测试/版本**：新增 `library_live_check.mjs`（实时 8 包+作者）与 `ui_v040_check.cjs` 13/13；更新 `ui_v039` 13/13、`preview_gl` 11/11、`ui_v020` 57/57、`ui_v024` 22/22、`ui_v030` 30/30；全量回归通过；`0.3.12` / versionCode 24，`release/A7C-LUT-Studio-v0.3.12.apk`，12,893,555 B，SHA-256 `969de4397984de390bf1effb6efb06de1b6f9eceab125536e6abd8bb2db6e150`。
+
 ## v0.3.11 更新（2026-12-29）
 
 - **内置在线滤镜库改为 `zvlook-curves@main/packs/`**：`config.js` 默认地址改为 `https://cdn.jsdelivr.net/gh/chanhf/zvlook-curves@main/packs/`，并自动把旧默认 `zvc-lut-library/index.json` 迁移到新地址；`library.js` 在目录没有 `index.json` 时会调用 jsDelivr flat 文件列表 API，自动识别 `packs/*.bin`（VSCO1–5），生成带中文标题/说明/大小的滤镜库列表并直接下载整包。

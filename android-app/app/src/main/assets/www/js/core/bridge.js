@@ -461,6 +461,23 @@ export function clearUiOverlay() {
   });
 }
 
+/** 在系统浏览器打开外部链接（更新下载页）；浏览器预览时走 window.open */
+export function openExternal(url) {
+  const u = String(url || '').trim();
+  if (!/^https?:\/\//i.test(u)) return false;
+  try {
+    if (hasNativeBridge() && typeof window.AndroidLut.openExternal === 'function') {
+      window.AndroidLut.openExternal(u);
+      return true;
+    }
+    const w = window.open(u, '_blank', 'noopener,noreferrer');
+    if (!w) window.location.href = u;
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
 export function showNativeToast(message) {
   try {
     if (hasNativeBridge() && typeof window.AndroidLut.toast === 'function') {

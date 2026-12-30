@@ -1,10 +1,66 @@
-# android-app · 索创（A7C LUT Studio）v0.3.11
+# android-app · 索创（A7C LUT Studio）v0.3.19
 
 Android 手机端「索创」：原生 WebView 壳 + 本地 HTML5 自定义组件（可自由排版）+ 独立 JS 滤镜核心。配合 `../camera-module/导图与LUT.mod` 的 **7790**（LUT/SD 卡管理）与 **64321**（DLNA 传图）使用。
 
-- 包名：`com.chanhf.a7clut`；应用名：**索创**；作者：**Evan**；当前版本 **0.3.11** / versionCode 23
+- 包名：`com.chanhf.a7clut`；应用名：**索创**；作者：**Evan**；当前版本 **0.3.19** / versionCode 31
 - 最低 Android 7.0（minSdk 24），targetSdk 34
-- 当前本地构建：`release/A7C-LUT-Studio-v0.3.11.apk`
+- 当前本地构建：`release/A7C-LUT-Studio-v0.3.19.apk`
+
+## v0.3.19 变化
+
+- **管理模式删除单条曲线**：本地滤镜包与相机 LUT 进入「管理」后，每条 Look 行新增「删除」按钮，只移除该条曲线并重算整包 count / CRC；本地包写回本机存储，内置包写独立覆盖，相机包则读取原始 `.bin` → 移除 entry → `PUT ?overwrite=1` 写回 SD 卡。
+- **预览界面保留整包删除**：非管理状态下，本地包与相机包列表里的「删除」仍是删除整个 `.bin` 包，二次确认文案明确写「整包 / 本地包」。
+- **管理范围收敛到预览包**：管理模式下只展开与当前预览包匹配的本地/相机包，其他包保持收起；相机管理只显示该预览包的包级排序与单曲线操作。
+- **最后一条保护**：包内只剩 1 条曲线时禁用删除按钮，核心层同步拒绝并提示「至少保留 1 条曲线」。
+- **测试/APK**：新增 `ui_v045_curve_delete_check.cjs` 17/17；`0.3.19` / versionCode 31；`release/A7C-LUT-Studio-v0.3.19.apk`，12,901,821 B，SHA-256 `2e09f24ce3293156251cfabb5930176c5e532bf867d91a057b443b3928b67078`。
+
+## v0.3.18 变化
+
+- **相机 LUT 包详情原行内展开**：点击包行「详情」按钮后在该包正下方就地展开 Look 列表，再次点击收起；只显示滤镜名与 `↑`/`↓` 排序箭头，移除短码、反差/高光/阴影、饱和、淡化、网格等参数列，不再占用底部独立详情区。
+- **检查更新**：设置页「版本与更新」卡片显示当前版本 `v0.3.18` 与「检查更新」按钮；点击读取 GitHub 最新 Release 并与本机版本比较，GitHub 更新时自动用系统浏览器打开 GitHub APK 下载地址；已是最新或接口失败会提示原因。
+- **原生打开浏览器**：Android 原生桥新增 `openExternal(url)`，前端 `openExternal()` 在浏览器预览时回退 `window.open`。
+- **测试/APK**：`ui_v044_camera_inline_update_check.cjs` 12/12；`0.3.18` / versionCode 30；`release/A7C-LUT-Studio-v0.3.18.apk`，12,901,821 B，SHA-256 `9680cb878418ac00da0e04d43ced1a22cfbcba2939b87f47d5f5fb9d0b8bd1de`。
+
+## v0.3.17 变化
+
+- **本地滤镜包可关闭**：点已展开包名栏可收起；Look 列表上方新增「关闭 ✕」按钮，一键收起预览列表；选其它包时自动展开新包。
+- **放大预览底部关闭按钮**：新增「关闭预览」按钮（适应屏幕与 2× 状态均可用），右上角 ✕ 与包名标签关闭继续保留。
+- **测试/APK**：`ui_v043_ui_fix_check.cjs` 12/12；`0.3.17` / versionCode 29；`release/A7C-LUT-Studio-v0.3.17.apk`，12,897,651 B，SHA-256 `b7767e0f0ede031c20b35eee3825fb604674c49aeba51817f0ac476527464abb`。
+
+## v0.3.16 变化
+
+- **修复放大预览点包名关闭不生效**：包名标签改为独立 `click` / `touchend` 监听并阻止冒泡，关闭加 350ms 防重开保护；标签增加 `✕` 提示。
+- **测试/APK**：`ui_v043_ui_fix_check.cjs` 6/6 通过（真实触摸 tap 验证普通与 2× 状态）；`0.3.16` / versionCode 28；`release/A7C-LUT-Studio-v0.3.16.apk`，12,897,651 B，SHA-256 `4a9c728789aa471092b66154bbe0d739b2711d62c175842a683126dcf6bf2248`。
+
+## v0.3.15 变化
+
+- **修复管理页看不到 Look 名字**：小屏下操作区不再占满整行，本地滤镜包管理列表中每条 Look 的名字可正常显示。
+- **上下移改为箭头**：本地/相机包内 Look 与相机包级排序按钮统一为 `↑` / `↓`。
+- **放大预览点击包名关闭**：放大层左上角「滤镜：包名 · Look名」标签可点击，点击后关闭放大预览（2× 放大状态下同样生效）。
+- **测试**：新增 `ui_v043_ui_fix_check.cjs` 6/6（移动端名字可见、箭头、点包名关闭预览含 2× 状态）；`ui_v042` 6/6、`ui_v040` 13/13、`ui_v041` 4/4、预览与全部 18 个 UI 回归通过。
+- **版本/APK**：`0.3.15` / versionCode 27；`release/A7C-LUT-Studio-v0.3.15.apk`，12,897,651 B，SHA-256 `2498f1cab504ce45f90c95c1b664d65d6e5be055b09536726def177ed0c7561c`。
+
+## v0.3.14 变化
+
+- **LookPickerNext 进入即崩修复**：补齐编译参数 `+no-movt`，重建 `LookPickerNext.mod`（90,560 B，SHA-256 `0de0e8eb8448ae485aebb4c28ea71bb46a24113a1a7dad6d1a1706bda6cfd0a2`），仿真 6/6。
+- **本地滤镜包内 Look 排序**：管理模式下按包展开 Look 列表，支持逐条上移/下移；交换两条 entry 后重算整包 CRC 并校验；本地包写回本地，内置包用独立覆盖键持久化。
+- **相机滤镜包内 Look 排序**：相机 LUT 详情新增「顺序」列；App 先下载相机原始 `.bin`（`GET /api/v1/packs/<name>?raw=1`），本地换位重算 CRC 后覆盖上传（`PUT ?overwrite=1`）。不做自动无线同步，由用户分别在本地/相机页修改。
+- **配套模块**：`导图与LUT.mod` 56,032 B，SHA-256 `21e3212efc05df3b815a99e04379513495d11772f761ff8ba622e8adcd9e8806`（新增 raw 下载接口）；`LookPickerNext.mod` 90,560 B（MOVT=0）。
+- **测试/APK**：17 个 UI 回归全部通过（新增 `ui_v042_look_order_check.cjs` 6/6）；`0.3.14` / versionCode 26；`release/A7C-LUT-Studio-v0.3.14.apk`，12,897,651 B，SHA-256 `9cb4c60874c44c4e940aa30f048d8edd35d26465663532bf10cf1861a08dd79d`。
+
+## v0.3.13 变化
+
+- **相机管理顺序同步**：相机 LUT 管理中上移 / 下移 / 删除及上传后，将当前顺序经 `PUT /api/v1/order` 写入机身 `/setting/a7c/order.txt`；本地顺序为空时连接后先采用相机已有顺序；旧版模块（404/501）静默降级到 App 内顺序。
+- **LookPickerNext 顺序联动**：LookPickerNext 在 `opened()` 与 `commit()` 扫描后读取 `/setting/a7c/order.txt` 并按序重排包名槽位，同时重映射当前活动包；未列出的包按原扫描顺序追加。
+- **版本/APK**：`0.3.13` / versionCode 25；`release/A7C-LUT-Studio-v0.3.13.apk`，12,893,555 B，SHA-256 `ead2dfaa68d26d9a8a6956416ad0809d984c3a9fbc2dd3beefd80188a31e7268`。
+
+## v0.3.12 变化
+
+- **唤醒提示**：蓝牙唤醒状态统一为「正在唤醒，首次请先在相机蓝牙设置配对。」。
+- **在线滤镜库实时读取**：GitHub Contents API 实时读取 `packs/*.bin`（8 个包），解析 README 显示作者（Evan / 小红书：郑星星儿）；下载 jsDelivr 主地址 + raw 回退。
+- **本地 / 相机 LUT 管理**：新增管理模式的排序（上移/下移并持久化）与删除二次确认；相机 LUT 排序为 App 内显示顺序。
+- **放大预览**：2× 放大默认横纵居中；放大层显示当前滤镜名称，原图对比时显示「原图」。
+- **版本/APK**：`0.3.12` / versionCode 24；`release/A7C-LUT-Studio-v0.3.12.apk`，12,893,555 B，SHA-256 `969de4397984de390bf1effb6efb06de1b6f9eceab125536e6abd8bb2db6e150`。
 
 ## v0.3.11 变化
 
@@ -102,7 +158,7 @@ Android 手机端「索创」：原生 WebView 壳 + 本地 HTML5 自定义组�
 | 页面/组件 | 说明 |
 | --- | --- |
 | 传图首页（4 宫格） | 连接相机（64321）、相机相册、下载任务、已下载 |
-| 连接相机 | 手动 / 扫码 / NFC 一碰 / 蓝牙唤醒；NFC 解析 A7C `application/x-sony-pmm` 的 SSID+密码；蓝牙唤醒（v0.3.9 恢复，需新版 PHONELINK 模组）订阅 `CC05/CC01/CC02` 后静默读 `CC06/CC07` 凭据；`WifiNetworkSpecifier` 直连热点并优先 5GHz |
+| 连接相机 | 手动 / 扫码 / NFC 一碰；NFC 解析 A7C `application/x-sony-pmm` 的 SSID+密码，用 `WifiNetworkSpecifier` 直连热点并优先 5GHz；已移除蓝牙唤醒 |
 | 相机相册 | 原厂 DLNA 协议读取；日期下拉二级菜单（根目录返回即列出全部日期并直接显示目录张数，未读也显示 `N 张`；**选中日期后只读取该日期**，其它日期在途返回丢弃、不混入列表）、正序/倒序切换；**全部 / JPG / RAW 独占格式视图**（只显示对应格式名称、徽标与下载按钮）；点击缩略图全屏放大预览（LRG→SM→TN、2×、上下张、返回键关闭）；右上角 ✓ 多选、全选、缩略图懒加载、JPG+ARW 合并卡片、搜索、`JPG / RAW / J+R` 批量下载切换；增量渲染不重复加载缩略图 |
 | 下载任务 / 已下载 | 进度与保存路径（Android 10+ `下载/A7CLUT`）；已下载文件对账、点开、删除确认 |
 | LUT 管理首页（4 宫格） | 滤镜预览、本地滤镜包、在线滤镜库、相机 LUT |

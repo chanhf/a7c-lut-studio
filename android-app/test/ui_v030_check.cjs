@@ -1,4 +1,4 @@
-// v0.3.11 静态回归：蓝牙唤醒恢复 / 5GHz 频段优先 / 监看源 flags=1 无损格式 / 版本号
+// v0.3.12 静态回归：蓝牙唤醒恢复 / 5GHz 频段优先 / 监看源 flags=1 无损格式 / 版本号
 // 运行：node test/ui_v030_check.cjs
 const fs = require('fs');
 const path = require('path');
@@ -61,7 +61,7 @@ function read(rel) { return fs.readFileSync(path.join(ROOT, rel), 'utf8'); }
     && icon.readUInt32BE(16) === 192 && icon.readUInt32BE(20) === 192 && icon.length > 2000,
     `bytes=${icon.length}`);
 
-  check('v0.3.11 已恢复蓝牙唤醒：SonyBleWake 存在且 Java 桥接 BLE 回调',
+  check('v0.3.12 已恢复蓝牙唤醒：SonyBleWake 存在且 Java 桥接 BLE 回调',
     fs.existsSync(path.join(javaDir, 'SonyBleWake.java'))
     && /SonyBleWake/.test(main) && /bleWake/.test(main) && /pendingBleId/.test(main)
     && /onBleWake/.test(main) && /onBleLog/.test(main), '');
@@ -92,10 +92,10 @@ function read(rel) { return fs.readFileSync(path.join(ROOT, rel), 'utf8'); }
     '');
   check('原生层记录连接频段并拼接到返回消息',
     /currentWifiFrequency/.test(main) && /bandLabel/.test(main) && /" · " \+ band/.test(main), '');
-  check('版本号统一为 0.3.11 / versionCode 23',
-    /versionCode="23"/.test(manifest) && /versionName="0\.3\.11"/.test(manifest)
-    && /id="app-version">v0\.3\.11</.test(html) && /version:\s*'0\.3\.11'/.test(config)
-    && /VersionName = '0\.3\.11'/.test(build) && /VersionCode = 23/.test(build), '');
+  check('版本号统一为 0.3.19 / versionCode 31',
+    /versionCode="31"/.test(manifest) && /versionName="0\.3\.19"/.test(manifest)
+    && /id="app-version">v0\.3\.19</.test(html) && /version:\s*'0\.3\.19'/.test(config)
+    && /VersionName = '0\.3\.19'/.test(build) && /VersionCode = 31/.test(build), '');
   const dlnaJs = fs.readFileSync(path.join(ROOT, 'app/src/main/assets/www/js/core/dlna.js'), 'utf8');
   check('DLNA 走机身原厂协议：X_GetPushRoot + ContentDirectory Browse，不再调用 X_GetContentList',
     /XPushList:1#X_GetPushRoot/.test(dlnaJs) && /contentDirectoryBrowse\(/.test(dlnaJs)

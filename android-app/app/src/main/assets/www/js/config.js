@@ -4,7 +4,7 @@
 // ============================================================
 export const LutConfig = {
   appName: '索创',
-  version: '0.3.11',
+  version: '0.3.19',
   author: 'Evan',
 
   // 默认走 jsDelivr CDN（GitHub raw 在国内常被墙/超时）。
@@ -35,11 +35,23 @@ export const LutConfig = {
     maxPackBytes: 65536,
     maxLooks: 18,
     storagePrefix: 'a7clut.pack.',
+    builtinOverrideKey: 'a7clut.builtinPack.v1',
+    orderKey: 'a7clut.packOrder.v1',
+    cameraOrderKey: 'a7clut.cameraPackOrder.v1',
   },
 
   library: {
     timeoutMs: 15000,
     maxDownloadBytes: 1048576,
+  },
+
+  // 版本更新：读取 GitHub 最新 Release（有新版本时用浏览器打开 APK 下载地址）
+  update: {
+    repo: 'chanhf/a7c-lut-studio',
+    apiUrl: 'https://api.github.com/repos/chanhf/a7c-lut-studio/releases/latest',
+    releasePageUrl: 'https://github.com/chanhf/a7c-lut-studio/releases/latest',
+    downloadBase: 'https://github.com/chanhf/a7c-lut-studio/releases/download',
+    timeoutMs: 12000,
   },
 
   camera: {

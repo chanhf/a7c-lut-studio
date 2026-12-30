@@ -111,7 +111,7 @@ async function openConnect(page) {
       return { btn: (b?.textContent || '').trim(), status: (s?.textContent || '').trim(), logs };
     });
     check('BLE 进行中界面状态保持简洁提示，不回显轮询/步骤日志',
-      /正在通过蓝牙唤醒相机热点/.test(mid.btn + ' ' + mid.status) && !/GATT|读取 CC06|开启 CC0/.test(mid.btn + ' ' + mid.status),
+      /正在唤醒，首次请先在相机蓝牙设置配对。/.test(mid.btn + ' ' + mid.status) && !/GATT|读取 CC06|开启 CC0/.test(mid.btn + ' ' + mid.status),
       JSON.stringify({ btn: mid.btn, status: mid.status }));
     await page.waitForFunction(() => {
       const g = document.querySelector('lut-transfer-gallery');

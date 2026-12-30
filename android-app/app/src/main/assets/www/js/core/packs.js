@@ -1,7 +1,7 @@
 // 本地 LUT 包仓库：内置示例包 + 用户导入（localStorage 持久化）
 import { LutConfig } from '../config.js';
 import { base64ToBytes, bytesToBase64, formatBytes } from './bytes.js';
-import { parseZvlook } from './zvlook.js';
+import { parseZvlook, swapZvlookEntries, removeZvlookEntry } from './zvlook.js';
 import { store } from './store.js';
 
 const BUNDLED_ID = 'builtin:default-18';
@@ -31,9 +31,17 @@ function decodeStemFromKey(key) {
 async function loadBundledPack() {
   if (bundledCache) return bundledCache;
   try {
-    const resp = await fetch(LutConfig.local.bundledPack);
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const bytes = new Uint8Array(await resp.arrayBuffer());
+    let bytes = null;
+    // 内置包也可在 App 内调整包内 Look 顺序；覆盖字节单独存放，不污染本地导入包列表。
+    try {
+      const b64 = localStorage.getItem(LutConfig.local.builtinOverrideKey || 'a7clut.builtinPack.v1');
+      if (b64) bytes = base64ToBytes(b64);
+    } catch (_) {}
+    if (!bytes || !bytes.length) {
+      const resp = await fetch(LutConfig.local.bundledPack);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      bytes = new Uint8Array(await resp.arrayBuffer());
+    }
     const data = parseZvlook(bytes);
     bundledCache = {
       id: BUNDLED_ID,
@@ -100,15 +108,138 @@ function loadStoredPacks() {
   return out;
 }
 
-export async function loadAllPacks({ reselect = false } = {}) {
-  const packs = [];
+function readPackOrder() {
+  try {
+    const raw = localStorage.getItem(LutConfig.local.orderKey) || '[]';
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr.map(String).filter(Boolean) : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function writePackOrder(ids) {
+  try {
+    localStorage.setItem(LutConfig.local.orderKey, JSON.stringify(ids));
+  } catch (_) {}
+}
+
+function applyPackOrder(packs) {
+  const order = readPackOrder();
+  if (!order.length) return packs;
+  const rank = new Map(order.map((id, i) => [id, i]));
+  return packs
+    .map((p, i) => ({ p, i }))
+    .sort((a, b) => {
+      const ra = rank.has(a.p.id) ? rank.get(a.p.id) : 1e6 + a.i;
+      const rb = rank.has(b.p.id) ? rank.get(b.p.id) : 1e6 + b.i;
+      return ra - rb;
+    })
+    .map((x) => x.p);
+}
+
+export function movePackOrder(id, delta) {
+  const cur = (store.packs || []).map((p) => p.id);
+  const i = cur.indexOf(id);
+  const j = i + (delta < 0 ? -1 : 1);
+  if (i < 0 || j < 0 || j >= cur.length) return false;
+  const next = cur.slice();
+  const tmp = next[i];
+  next[i] = next[j];
+  next[j] = tmp;
+  writePackOrder(next);
+  store.update({ packs: applyPackOrder(store.packs.slice()) }, { silent: true });
+  return true;
+}
+
+/** 调整包内相邻 Look 顺序；本地包写回本地存储，内置包写独立覆盖。不触碰相机。 */
+export async function moveLookOrder(id, slot, delta) {
+  const pack = (store.packs || []).find((p) => p.id === id);
+  if (!pack || !pack.valid) return null;
+  const from = Number(slot) - 1;
+  const to = from + (delta < 0 ? -1 : 1);
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || to >= pack.count) {
+    return null;
+  }
+  const oldBytes = getPackBytes(pack);
+  const nextBytes = swapZvlookEntries(oldBytes, from, to);
+  const selectedLook = (store.selectedPackId === id)
+    ? (pack.entries || []).find((e) => e.slot === Number(store.selectedLookSlot))
+    : null;
+  try {
+    if (pack.source === 'local') {
+      localStorage.setItem(keyOf(pack.name), bytesToBase64(nextBytes));
+    } else if (pack.source === 'builtin') {
+      localStorage.setItem(LutConfig.local.builtinOverrideKey || 'a7clut.builtinPack.v1',
+        bytesToBase64(nextBytes));
+      bundledCache = null;
+    } else {
+      return null;
+    }
+  } catch (e) {
+    throw new Error(`保存 Look 顺序失败（存储空间不足？）：${e.message || e}`);
+  }
+  await loadAllPacks();
+  const nextPack = (store.packs || []).find((p) => p.id === id) || null;
+  if (nextPack && selectedLook) {
+    const moved = nextPack.entries.find((e) => e.id === selectedLook.id);
+    if (moved) store.selectLook(nextPack.id, moved.slot);
+  }
+  return nextPack;
+}
+
+/** 删除包内单条曲线；本地包写回本地存储，内置包写独立覆盖。不触碰相机。 */
+export async function removeLookFromPack(id, slot) {
+  const pack = (store.packs || []).find((p) => p.id === id);
+  if (!pack || !pack.valid) return null;
+  const index = Number(slot) - 1;
+  if (!Number.isInteger(index) || index < 0 || index >= pack.count) return null;
+  if (pack.count <= 1) {
+    const err = new Error('包内至少保留 1 条曲线，不能删除最后一条');
+    err.code = 'last_look';
+    throw err;
+  }
+  const removed = pack.entries[index];
+  const oldBytes = getPackBytes(pack);
+  const nextBytes = removeZvlookEntry(oldBytes, index);
+  const packSelected = store.selectedPackId === id;
+  const selectedLook = packSelected
+    ? (pack.entries || []).find((e) => e.slot === Number(store.selectedLookSlot))
+    : null;
+  try {
+    if (pack.source === 'local') {
+      localStorage.setItem(keyOf(pack.name), bytesToBase64(nextBytes));
+    } else if (pack.source === 'builtin') {
+      localStorage.setItem(LutConfig.local.builtinOverrideKey || 'a7clut.builtinPack.v1',
+        bytesToBase64(nextBytes));
+      bundledCache = null;
+    } else {
+      return null;
+    }
+  } catch (e) {
+    throw new Error(`保存删除结果失败（存储空间不足？）：${e.message || e}`);
+  }
+  await loadAllPacks();
+  const nextPack = (store.packs || []).find((p) => p.id === id) || null;
+  if (nextPack && packSelected) {
+    if (selectedLook && selectedLook.id !== removed.id) {
+      const kept = nextPack.entries.find((e) => e.id === selectedLook.id);
+      if (kept) store.selectLook(nextPack.id, kept.slot);
+    } else if (nextPack.entries.length) {
+      store.selectLook(nextPack.id, Math.min(Number(slot) || 1, nextPack.entries.length));
+    }
+  }
+  return { pack: nextPack, removed };
+}
+
+export async function loadAllPacks({ reselect = false } = {}) {  const packs = [];
   const bundled = await loadBundledPack();
   if (bundled) packs.push(bundled);
   packs.push(...loadStoredPacks());
-  store.update({ packs }, { silent: true });
+  store.update({ packs: applyPackOrder(packs) }, { silent: true });
   if (reselect) store.ensureSelection();
   else store.ensureSelection();
-  return packs;
+  return store.packs;
 }
 
 export async function importPackBytes(fileName, inputBytes, { overwrite = false } = {}) {
@@ -149,6 +280,8 @@ export function removeLocalPack(id) {
   } catch (_) {
     return false;
   }
+  const order = readPackOrder();
+  if (order.includes(id)) writePackOrder(order.filter((x) => x !== id));
   return true;
 }
 

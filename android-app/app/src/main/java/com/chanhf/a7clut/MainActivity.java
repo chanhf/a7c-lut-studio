@@ -887,6 +887,22 @@ public class MainActivity extends Activity {
             }
         }
 
+        /** 用系统浏览器打开外部下载地址（版本更新） */
+        @JavascriptInterface
+        public void openExternal(final String url) {
+            final String u = url == null ? "" : url.trim();
+            if (!(u.startsWith("https://") || u.startsWith("http://"))) return;
+            runOnUi(() -> {
+                try {
+                    Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(u));
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(intent);
+                } catch (Throwable t) {
+                    logDebug("openExternal failed: " + t);
+                }
+            });
+        }
+
         @JavascriptInterface
         public void toast(String message) {
             runOnUiThread(() -> Toast.makeText(MainActivity.this,

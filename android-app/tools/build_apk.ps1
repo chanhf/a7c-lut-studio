@@ -5,8 +5,8 @@ param(
     [string]$Sdk = 'D:\dev\android-sdk',
     [string]$BuildTools = '36.0.0',
     [string]$Platform = 'android-36',
-    [string]$VersionName = '0.3.11',
-    [int]$VersionCode = 23,
+    [string]$VersionName = '0.3.19',
+    [int]$VersionCode = 31,
     [string]$PythonExe = 'python'
 )
 

@@ -182,3 +182,58 @@ export function parseZvlook(input) {
   }
   return { version, entrySize, count, entries, size: bytes.length };
 }
+
+/**
+ * 交换包内相邻/指定两个 Look 槽位，返回重算整包 CRC 后的新字节。
+ * 单条 entry 的 CRC 是槽位内部校验，整条搬移后保持不变；只更新整包末尾 CRC。
+ */
+export function swapZvlookEntries(input, aIndex, bIndex) {
+  const src = input instanceof Uint8Array ? input : new Uint8Array(input);
+  const parsed = parseZvlook(src);
+  if (!Number.isInteger(aIndex) || !Number.isInteger(bIndex) ||
+      aIndex < 0 || bIndex < 0 || aIndex >= parsed.count || bIndex >= parsed.count) {
+    throw new Error('Look 槽位超出范围');
+  }
+  if (aIndex === bIndex) return src.slice();
+  const out = src.slice();
+  const stride = parsed.entrySize;
+  const aStart = 20 + aIndex * stride;
+  const bStart = 20 + bIndex * stride;
+  const tmp = out.slice(aStart, aStart + stride);
+  out.copyWithin(aStart, bStart, bStart + stride);
+  out.set(tmp, bStart);
+  const dv = new DataView(out.buffer, out.byteOffset, out.byteLength);
+  dv.setUint32(out.length - 4, crc32(out, 0, out.length - 4), true);
+  // 立即重新解析，确保换位后的包仍通过全部校验且槽位重排正确。
+  parseZvlook(out);
+  return out;
+}
+
+/**
+ * 移除包内指定 Look（曲线），重写 count 并重算整包 CRC，返回新字节。
+ * 包格式要求至少保留 1 条 Look，删除最后一条会抛出错误。
+ */
+export function removeZvlookEntry(input, index) {
+  const src = input instanceof Uint8Array ? input : new Uint8Array(input);
+  const parsed = parseZvlook(src);
+  if (!Number.isInteger(index) || index < 0 || index >= parsed.count) {
+    throw new Error('Look 槽位超出范围');
+  }
+  if (parsed.count <= 1) {
+    const err = new Error('包内至少保留 1 条曲线，不能删除最后一条');
+    err.code = 'last_look';
+    throw err;
+  }
+  const stride = parsed.entrySize;
+  const out = new Uint8Array(src.length - stride);
+  out.set(src.subarray(0, 20), 0);
+  const dv = new DataView(out.buffer, out.byteOffset, out.byteLength);
+  dv.setUint32(12, parsed.count - 1, true);
+  const cut = 20 + index * stride;
+  out.set(src.subarray(20, cut), 20);
+  out.set(src.subarray(cut + stride, src.length - 4), cut);
+  dv.setUint32(out.length - 4, crc32(out, 0, out.length - 4), true);
+  // 删除后立即重新解析，确保剩余槽位、长度与 CRC 全部合法。
+  parseZvlook(out);
+  return out;
+}

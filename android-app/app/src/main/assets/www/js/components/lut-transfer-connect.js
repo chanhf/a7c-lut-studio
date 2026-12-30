@@ -228,7 +228,7 @@ export class LutTransferConnect extends HTMLElement {
     if (!parsed) {
       if (n === 0 && isFeliCa) {
         logInfo('transfer-connect', 'nfc.bleTrigger', `tech=${techShort.join(',')}`);
-        showNativeToast('检测到相机 NFC，正在通过蓝牙唤醒热点…');
+        showNativeToast('正在唤醒，首次请先在相机蓝牙设置配对。');
         return this._bleConnect();
       }
       const types = records.map((r) => r.type).filter(Boolean).join(', ') || '无 NDEF';

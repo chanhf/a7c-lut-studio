@@ -1,0 +1,101 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>WebGL renderer test</title>
+<canvas id="c" width="480" height="321"></canvas>
+<script type="module">
+import { WebGLLinearRenderer, parseZvcRaw } from '../app/src/main/assets/www/js/core/renderer_gl.js';
+import { parseZvlook } from '../app/src/main/assets/www/js/core/zvlook.js';
+import { renderLinearPixels, renderLinearAsStock } from '../app/src/main/assets/www/js/core/renderer.js';
+
+const out = { ok: false, error: '' };
+function fail(e) { out.error = String(e && e.stack || e); window.__glTest = out; }
+
+async function run() {
+  const canvas = document.getElementById('c');
+  const R = new WebGLLinearRenderer(canvas);
+  const buf480 = await (await fetch('../app/src/main/assets/www/assets/monitor.raw')).arrayBuffer();
+  const raw480 = parseZvcRaw(buf480);
+  const lin = new Float32Array(raw480.width * raw480.height * 3);
+  for (let i = 0; i < lin.length; i++) {
+    const v = raw480.pixels[i] >= 32768 ? raw480.pixels[i] - 65536 : raw480.pixels[i];
+    lin[i] = v / 16383;
+  }
+  const packBytes = new Uint8Array(await (await fetch('../app/src/main/assets/www/assets/default-18.bin')).arrayBuffer());
+  const parsed = parseZvlook(packBytes);
+  const e0 = parsed.entries[0];
+  const look = {
+    matrix: Array.from(e0.matrix),
+    gamma96: Array.from(e0.gamma96),
+    coef8: Array.from(e0.coef8 || e0.coef),
+    hasGrid: !!e0.hasGrid && e0.gridEnabled && !!e0.grid1620?.length,
+    grid1620: Array.from(e0.grid1620 || []),
+    defaults: e0.defaults || e0.adjust || {},
+  };
+  R.uploadLinear(buf480);
+  const row = raw480.width * 4;
+  function readGL() {
+    R.render(look, 1.0, { grid: true, compare: false });
+    R.gl.finish();
+    const px = new Uint8Array(raw480.width * raw480.height * 4);
+    R.gl.readPixels(0, 0, raw480.width, raw480.height, R.gl.RGBA, R.gl.UNSIGNED_BYTE, px);
+    // flip Y
+    const flipped = new Uint8Array(px.length);
+    for (let y = 0; y < raw480.height; y++) flipped.set(px.subarray((raw480.height - 1 - y) * row, (raw480.height - y) * row), y * row);
+    return flipped;
+  }
+  const gpu = readGL();
+  const cpu = renderLinearPixels(lin, raw480.width, raw480.height, look, 1.0, { grid: true });
+  let maxD = 0, over1 = 0, over2 = 0, sumD = 0;
+  for (let i = 0; i < cpu.length; i++) {
+    if (i % 4 === 3) continue;
+    const d = Math.abs(gpu[i] - cpu[i]);
+    if (d > maxD) maxD = d;
+    if (d > 1) over1++;
+    if (d > 2) over2++;
+    sumD += d;
+  }
+  // stock compare
+  R.render(null, 0, { compare: true });
+  R.gl.finish();
+  const spx = new Uint8Array(raw480.width * raw480.height * 4);
+  R.gl.readPixels(0, 0, raw480.width, raw480.height, R.gl.RGBA, R.gl.UNSIGNED_BYTE, spx);
+  const sflip = new Uint8Array(spx.length);
+  for (let y = 0; y < raw480.height; y++) sflip.set(spx.subarray((raw480.height - 1 - y) * row, (raw480.height - y) * row), y * row);
+  const scpu = renderLinearAsStock(lin, raw480.width, raw480.height);
+  let smax = 0, sover1 = 0;
+  for (let i = 0; i < scpu.length; i++) {
+    if (i % 4 === 3) continue;
+    const d = Math.abs(sflip[i] - scpu[i]);
+    if (d > smax) smax = d;
+    if (d > 1) sover1++;
+  }
+  out.compare = { maxD, over1, over2, meanD: sumD / (raw480.width * raw480.height * 3), stockMax: smax, stockOver1: sover1, size: [raw480.width, raw480.height] };
+
+  // 2K benchmark
+  const buf2k = await (await fetch('../app/src/main/assets/www/assets/monitor_2k.raw')).arrayBuffer();
+  const t0 = performance.now();
+  const size4k = R.uploadLinear(buf2k);
+  const uploadMs = performance.now() - t0;
+  const times = [];
+  const samples = [];
+  for (let i = 0; i < 3; i++) {
+    const t = performance.now();
+    R.render(look, 0.82, { grid: true, compare: false });
+    R.gl.finish();
+    times.push(performance.now() - t);
+  }
+  const tp = performance.now();
+  const px4 = new Uint8Array(4);
+  for (const [x, y] of [[10, 10], [1920, 1080], [3830, 2150], [960, 540], [2880, 1620]]) {
+    R.gl.readPixels(x, y, 1, 1, R.gl.RGBA, R.gl.UNSIGNED_BYTE, px4);
+    samples.push({ x, y, rgba: Array.from(px4) });
+  }
+  R.gl.finish();
+  const readMs = performance.now() - tp;
+  const err4k = R.gl.getError();
+  out.bench4k = { size: size4k, uploadMs, times, readMs, samples, glError: err4k, renderer: R.gl.getParameter(R.gl.RENDERER), vendor: R.gl.getParameter(R.gl.VENDOR) };
+  out.ok = true;
+  window.__glTest = out;
+}
+run().catch(fail);
+</script>

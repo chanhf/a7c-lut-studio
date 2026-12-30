@@ -5,6 +5,7 @@ import { resolveLibraryUrls, fetchLibraryIndex } from '../core/library.js';
 import { cameraApi, cameraErrorText } from '../core/camera_api.js';
 import { getTransferConfig, saveTransferConfig, testTransferConnection } from '../core/dlna.js';
 import { logInfo, logError } from '../core/logger.js';
+import { fetchLatestRelease, compareVersions, openExternal } from '../core/update.js';
 import { esc, toast, errText } from './ui.js';
 
 function parsePort(raw, fallback) {
@@ -18,7 +19,7 @@ export class LutSettings extends HTMLElement {
     if (this._inited) return;
     this._inited = true;
     this._testing = false;
-    this._busy = { lib: false, cam: false, dlna: false };
+    this._busy = { lib: false, cam: false, dlna: false, update: false };
 
     this.innerHTML = `
       <div class="lut-settings-stack">
@@ -96,7 +97,21 @@ export class LutSettings extends HTMLElement {
         </section>
 
         <section class="lut-card lut-about">
-          <p class="lut-hint"><b>${esc(LutConfig.appName)} v${esc(LutConfig.version)} · 作者：Evan</b></p>
+          <header class="lut-card-head">
+            <div>
+              <h2 class="lut-card-title">版本与更新</h2>
+              <p class="lut-card-sub"><b>${esc(LutConfig.appName)} v${esc(LutConfig.version)} · 作者：Evan</b></p>
+            </div>
+            <div class="lut-head-actions">
+              <button type="button" class="lut-btn primary small" data-role="checkUpdate">检查更新</button>
+            </div>
+          </header>
+          <div class="lut-row lut-row-wrap">
+            <span class="lut-badge" data-role="versionBadge">当前版本 v${esc(LutConfig.version)}</span>
+            <span class="lut-hint lut-mono">${esc(LutConfig.update.repo)}</span>
+          </div>
+          <div class="lut-notice" data-role="updateNotice" hidden></div>
+          <p class="lut-hint">点击「检查更新」对比 GitHub 最新发布版本与本机版本；如 GitHub 版本更新，会自动打开浏览器跳转到 APK 下载地址。</p>
           <p class="lut-hint">界面组件在 <span class="lut-mono">js/components/</span>，参数在 <span class="lut-mono">js/config.js</span> 与 <span class="lut-mono">css/tokens.css</span>；完整组件调用日志见下方。</p>
         </section>
 
@@ -130,6 +145,9 @@ export class LutSettings extends HTMLElement {
       dlSave: this.querySelector('[data-role="dlSave"]'),
       dlTest: this.querySelector('[data-role="dlTest"]'),
       dlNotice: this.querySelector('[data-role="dlNotice"]'),
+      checkUpdate: this.querySelector('[data-role="checkUpdate"]'),
+      updateNotice: this.querySelector('[data-role="updateNotice"]'),
+      versionBadge: this.querySelector('[data-role="versionBadge"]'),
     };
 
     this._fillFromStore();
@@ -152,6 +170,7 @@ export class LutSettings extends HTMLElement {
     });
     this._els.dlSave.addEventListener('click', () => this._saveDlna(true));
     this._els.dlTest.addEventListener('click', () => this._testDlna());
+    this._els.checkUpdate.addEventListener('click', () => this._checkUpdate());
 
     this._unsub = store.subscribe((_s, detail) => {
       if (detail && 'libraryUrl' in detail) this._els.url.value = store.libraryUrl || '';
@@ -333,6 +352,41 @@ export class LutSettings extends HTMLElement {
       this._busy.dlna = false;
       this._els.dlTest.disabled = false;
       this._els.dlTest.textContent = '测试连接';
+    }
+  }
+
+  // ---------------- 版本检查（GitHub Release） ----------------
+  async _checkUpdate() {
+    if (this._busy.update) return;
+    this._busy.update = true;
+    this._els.checkUpdate.disabled = true;
+    this._els.checkUpdate.textContent = '检查中…';
+    this._setNotice(this._els.updateNotice, '', '');
+    logInfo('settings', '检查更新', `local=v${LutConfig.version} · repo=${LutConfig.update.repo}`);
+    try {
+      const rel = await fetchLatestRelease();
+      const cmp = compareVersions(rel.version, LutConfig.version);
+      if (cmp > 0) {
+        const url = rel.apkUrl || rel.htmlUrl || LutConfig.update.releasePageUrl;
+        const opened = openExternal(url);
+        const msg = opened
+          ? `发现新版本 v${rel.version}（当前 v${LutConfig.version}），已打开浏览器前往下载：${url}`
+          : `发现新版本 v${rel.version}（当前 v${LutConfig.version}），请手动打开下载：${url}`;
+        this._setNotice(this._els.updateNotice, opened ? 'ok' : 'warn', msg);
+        logInfo('settings', '发现新版本', `v${LutConfig.version} → v${rel.version} · ${url}${opened ? ' · 已调用浏览器' : ''}`);
+      } else {
+        const msg = `当前已是最新版本 v${LutConfig.version}（GitHub 最新 v${rel.version}）`;
+        this._setNotice(this._els.updateNotice, 'ok', msg);
+        logInfo('settings', '已是最新版本', msg);
+      }
+    } catch (e) {
+      const msg = `检查更新失败：${errText(e)}`;
+      this._setNotice(this._els.updateNotice, 'bad', msg);
+      logError('settings', '检查更新失败', `${LutConfig.update.apiUrl} · ${errText(e)}`);
+    } finally {
+      this._busy.update = false;
+      this._els.checkUpdate.disabled = false;
+      this._els.checkUpdate.textContent = '检查更新';
     }
   }
 }

@@ -391,21 +391,28 @@ async function launchPage(browser, viewport) {
     rows: [...document.querySelectorAll('lut-camera .lut-cam-row')].map((r) => r.textContent.replace(/\s+/g, ' ').trim()),
   }));
   check('连接相机并读取到 2 个包', info.rows.length === 2 && info.rows[0].includes('demo') && info.rows[1].includes('film'), info.status);
-  // 详情
+  // 详情：在包行下方直接展开，仅保留滤镜名与排序箭头
   await page.click('lut-camera .lut-cam-row [data-action="detail"]');
   await page.waitForFunction(() => {
-    const d = document.querySelector('lut-camera .lut-cam-detail');
-    return d && d.textContent.includes('demo.bin') && d.querySelectorAll('tbody tr').length === 2;
+    const item = document.querySelector('lut-camera .lut-cam-item.open');
+    return item && item.querySelectorAll('.lut-cam-look-row').length === 2;
   }, { timeout: 6000 });
-  check('相机包详情面板显示 Look 表格与删除按钮', await page.evaluate(() => !!document.querySelector('lut-camera .lut-cam-detail [data-action="deleteDetail"]')));
-  // 详情删除：取消
-  await page.click('lut-camera .lut-cam-detail [data-action="deleteDetail"]');
+  check('相机包详情在原行内展开并显示两条 Look 与上下移箭头', await page.evaluate(() => {
+    const item = document.querySelector('lut-camera .lut-cam-item.open');
+    return !!item
+      && item.querySelectorAll('.lut-cam-look-row').length === 2
+      && item.querySelectorAll('[data-action="lookUp"]').length === 2
+      && item.querySelectorAll('[data-action="lookDown"]').length === 2
+      && !document.querySelector('lut-camera .lut-table, lut-camera [data-role="detail"]');
+  }));
+  // 列表删除：取消
+  await page.click('lut-camera .lut-cam-row [data-action="delete"]');
   await page.waitForSelector('lut-camera [data-role="confirm"]:not([hidden])');
   info = await page.evaluate(() => ({
     text: document.querySelector('lut-camera [data-role="confirmText"]').textContent,
     yes: document.querySelector('lut-camera [data-role="confirmYes"]').textContent,
   }));
-  check('详情删除弹出确认提示', info.text.includes('确认从相机 SD 卡删除「demo.bin」吗') && info.yes.includes('确认删除'), info.text);
+  check('删除弹出确认提示', info.text.includes('再次确认从相机 SD 卡删除整包「demo.bin」吗') && info.yes.includes('确认删除'), info.text);
   await page.click('lut-camera [data-role="confirmNo"]');
   await page.waitForTimeout(80);
   info = await page.evaluate(() => ({
