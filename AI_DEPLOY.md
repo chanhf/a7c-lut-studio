@@ -81,12 +81,6 @@
 - 相机端进入「发送到智能手机」→「在智能手机上选择」（DLNA 64321 服务模式），手机连接相机热点后由 App 或电脑浏览器验证相册可读、JPG/ARW 可拉取。RAW 读取依赖模组的 DLNA 两处运行时补丁。
 - **蓝牙唤醒验证（可选）**：保持相机开机并开启「网络 → 蓝牙」，手机系统蓝牙先与相机配对（或由 App 触发扫描）；打开「索创」→「传图」→「连接相机」→「蓝牙唤醒并连接」。预期：App 订阅 Sony `8000CC00` 的 `CC05/CC01/CC02` 通知 → 模组 PHONELINK 路线 B 触发相机进入传输界面并启动热点 → App 静默读取 `CC06/CC07` 热点凭据并自动切换 Wi‑Fi（优先 5GHz）。轮询细节只写 logcat，不会刷屏。
 
-### A6. 可选：部署「5G解锁」扩展模组（wifi5g）
-
-- 把 `camera-module/wifi5g/release/WiFi5G.mod`（996 B，SHA-256 `7099be580ced8f0ab240b72c94aca1b859a08a3933a31d4324bfa0b25b6debc6`）复制到 SD 卡 `E:\mods\WiFi5G.mod`。它与 `导图与LUT.mod` 互不共用 hook，可并存。
-- 插卡开机确认 MENU → Mods 中「5G解锁」启用；拔掉 USB 后打开「发送到智能手机」热点，用手机/电脑扫描确认热点为 **5GHz**（A7C 2.03 实测 ch153 / 802.11ac），相机「Wi‑Fi 频段」菜单也会出现。
-- 回滚：在模块管理中关闭「5G解锁」（`off()` 写回全部原值）或从 SD 卡删除该文件后重启。原理、键位与上游致谢（nolan2628/ZVE10-Plugin `src/zvp_wifi5g.c`，GPL-3.0）见 `camera-module/wifi5g/README.md`。
-
 ---
 
 ## 3. 阶段 B：部署手机 App「索创」
